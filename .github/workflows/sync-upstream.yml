@@ -20,15 +20,17 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
+      - name: Compare main and tracked upstream pull requests
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: script/review-upstream | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
       - name: Open a pull request for upstream changes
+        if: steps.review.outputs.ahead != '0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch --no-tags https://github.com/we-promise/sure.git refs/heads/main
-          git merge-base HEAD FETCH_HEAD >/dev/null
-          ahead=$(git rev-list --count HEAD..FETCH_HEAD)
-          echo "Upstream commits awaiting review: $ahead"
-          if [ "$ahead" = 0 ]; then exit 0; fi
           pulls="repos/$GITHUB_REPOSITORY/pulls"
           existing=$(gh api "$pulls?state=open&base=main&head=we-promise:main" --jq 'length')
           if [ "$existing" != 0 ]; then exit 0; fi

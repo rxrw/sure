@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export RXRW_IMAGE=${1:?usage: script/smoke-docker-image IMAGE COMMIT [OLD_SCHEMA]}
+export RXRW_IMAGE=${1:?usage: script/smoke-docker-image IMAGE COMMIT [OLD_DB_DIRECTORY]}
 commit=${2:?missing commit}
 docker image inspect "$RXRW_IMAGE" >/dev/null
 export SECRET_KEY_BASE POSTGRES_PASSWORD OPENAI_ACCESS_TOKEN=""
@@ -16,9 +16,14 @@ cleanup() {
 }
 trap cleanup EXIT
 if [[ -n ${3:-} ]]; then
-  # Exercise a real upgrade using only a schema from an earlier checkout.
+  # Rails marks older migration IDs as applied during schema loading. Supply
+  # the previous migration directory so newly adopted older IDs still run.
+  base=$(realpath "$3")
+  [[ -f $base/schema.rb && -d $base/migrate ]]
   "${compose[@]}" up -d --wait db redis
-  "${compose[@]}" run --rm --no-deps -T -v "$(realpath "$3"):/rails/db/schema.rb:ro" web bin/rails db:schema:load
+  "${compose[@]}" run --rm --no-deps -T \
+    -v "$base/schema.rb:/rails/db/schema.rb:ro" -v "$base/migrate:/rails/db/migrate:ro" \
+    web bin/rails db:schema:load
   "${compose[@]}" exec -T db sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' <<'SQL'
 CREATE TABLE smoke_marker AS SELECT 42 AS value;
 SQL
