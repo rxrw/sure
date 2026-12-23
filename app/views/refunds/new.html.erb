@@ -10,7 +10,7 @@
         <%= render "refunds/transaction_card", entry: @entry, heading: t(".refund_heading"), label: t("transactions.transaction.refund") %>
 
         <h3 class="text-xs font-medium uppercase text-secondary"><%= t(".purchase_heading") %></h3>
-        <%= form_with url: new_transaction_refund_path(@entry), method: :get,
+        <%= form_with url: new_transaction_refund_path(@entry), method: :get, class: "space-y-4",
                       data: { controller: "auto-submit-form", turbo_frame: "refund_purchases" } do %>
           <%= render DS::SearchInput.new(
                 name: "q",
@@ -23,10 +23,10 @@
                   autosubmit_debounce_timeout: 300
                 }
               ) %>
-        <% end %>
 
-        <%= turbo_frame_tag "refund_purchases" do %>
-          <%= render "refunds/purchases", entry: @entry, search: @search %>
+          <%= turbo_frame_tag "refund_purchases" do %>
+            <%= render "refunds/purchases", entry: @entry, search: @search %>
+          <% end %>
         <% end %>
       <% end %>
     </div>

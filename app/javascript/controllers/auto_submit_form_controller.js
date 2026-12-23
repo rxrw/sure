@@ -16,16 +16,21 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.cancelPending();
     this.autoTargets.forEach((element) => {
       const event = this.#getTriggerEvent(element);
       element.removeEventListener(event, this.handleInput);
     });
   }
 
+  cancelPending() {
+    clearTimeout(this.timeout);
+  }
+
   handleInput = (event) => {
     const target = event.target;
 
-    clearTimeout(this.timeout);
+    this.cancelPending();
     this.timeout = setTimeout(() => {
       this.element.requestSubmit();
     }, this.#debounceTimeout(target));
