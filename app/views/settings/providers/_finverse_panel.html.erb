@@ -1,0 +1,22 @@
+<div id="finverse-providers-panel" class="space-y-4">
+  <% if FinverseItem.available? %>
+    <p class="text-sm text-secondary"><%= t("finverse_items.setup_description") %></p>
+
+    <% (@finverse_items || Current.family.finverse_items.ordered).each do |item| %>
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <%= render ProviderLogo.new(provider_key: :finverse) %>
+          <%= render DS::Link.new(text: item.institution_display_name, href: finverse_item_path(item), frame: "_top") %>
+        </div>
+        <% if item.requires_update? %>
+          <p class="text-sm text-secondary"><%= t("finverse_items.reconnect_required") %></p>
+        <% end %>
+      </div>
+    <% end %>
+
+    <%= render DS::Button.new(text: t("finverse_items.connect"), href: connect_finverse_items_path,
+                             method: :post, form: { data: { turbo: false } }) %>
+  <% else %>
+    <p class="text-sm text-secondary"><%= t("finverse_items.not_configured") %></p>
+  <% end %>
+</div>

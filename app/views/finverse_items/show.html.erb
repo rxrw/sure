@@ -1,0 +1,60 @@
+<div class="space-y-6">
+  <%= render DS::Link.new(text: t("finverse_items.bank_sync"), href: settings_providers_path) %>
+  <div class="flex flex-wrap items-center gap-3">
+    <%= render ProviderLogo.new(provider_key: :finverse) %>
+    <h1 class="text-xl font-semibold text-primary"><%= @item.institution_display_name %></h1>
+  </div>
+
+  <% if FinverseItem.available? %>
+    <div class="flex flex-wrap items-center gap-2">
+      <% unless @item.requires_update? %>
+        <%= render DS::Button.new(text: t("finverse_items.sync"), href: sync_finverse_item_path(@item), method: :post) %>
+        <% if @bank_accounts.any?(&:account) %>
+          <%= render DS::Button.new(text: t("finverse_items.sync_history"), href: sync_finverse_item_path(@item, history: "1"), method: :post) %>
+        <% end %>
+      <% end %>
+      <%= render DS::Button.new(text: t("finverse_items.reconnect"), href: reconnect_finverse_item_path(@item),
+                               method: :post, form: { data: { turbo: false } }) %>
+      <%= render DS::Button.new(text: t("finverse_items.disconnect"), href: finverse_item_path(@item), method: :delete,
+                               data: { turbo_confirm: t("finverse_items.disconnect_confirm") }) %>
+    </div>
+  <% end %>
+
+  <% if @item.syncing? %>
+    <p class="text-sm text-secondary"><%= t("finverse_items.sync_started") %></p>
+  <% elsif @item.sync_error.present? %>
+    <p class="text-sm text-destructive"><%= @item.sync_error %></p>
+  <% end %>
+
+  <% if @bank_accounts.empty? %>
+    <p class="text-sm text-secondary"><%= t("finverse_items.no_accounts") %></p>
+  <% end %>
+
+  <% @bank_accounts.each do |bank_account| %>
+    <section class="space-y-3 rounded-lg border border-primary bg-container p-4">
+      <h2 class="text-base font-medium text-primary"><%= bank_account.name %> · <%= bank_account.currency %></h2>
+      <% if (account = bank_account.account) %>
+        <% if AccountPolicy.new(Current.user, account).permits?(:read) %>
+          <%= render DS::Link.new(text: account.name, href: account_path(account)) %>
+        <% end %>
+      <% elsif FinverseItem.available? %>
+        <% eligible = @ledger_accounts.select { |account| account.currency == bank_account.currency } %>
+        <% if eligible.empty? %>
+          <p class="text-sm text-secondary"><%= t("finverse_items.no_ledger_accounts") %></p>
+          <%= render DS::Link.new(text: t("finverse_items.new_ledger_account"), href: new_depository_path) %>
+        <% else %>
+          <%= styled_form_with url: link_finverse_item_path(@item), class: "space-y-3" do |form| %>
+            <%= hidden_field_tag :finverse_account_id, bank_account.id, id: nil %>
+            <%= form.select :account_id, eligible.map { |account| [ account.name, account.id ] },
+                            { label: t("finverse_items.ledger_account"), include_blank: true },
+                            { required: true, id: "ledger_account_#{bank_account.id}" } %>
+            <%= form.date_field :start_date, label: t("finverse_items.start_date"),
+                                required: true, id: "start_date_#{bank_account.id}" %>
+            <p class="text-sm text-secondary"><%= t("finverse_items.start_date_hint") %></p>
+            <%= form.submit t("finverse_items.link") %>
+          <% end %>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+</div>

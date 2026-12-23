@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_061000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1100,6 +1100,36 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_061000) do
     t.index ["entry_id"], name: "index_financekit_transactions_on_entry_id"
     t.index ["financekit_account_id"], name: "index_financekit_transactions_on_financekit_account_id"
     t.index ["financekit_account_lineage_id", "source_id"], name: "financekit_transaction_lineage_identity", unique: true
+  end
+
+  create_table "finverse_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "finverse_item_id", null: false
+    t.string "account_id", null: false
+    t.string "name", null: false
+    t.string "currency", limit: 3, null: false
+    t.decimal "current_balance", precision: 19, scale: 4
+    t.date "sync_start_date"
+    t.datetime "last_imported_snapshot_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["finverse_item_id", "account_id"], name: "index_finverse_accounts_on_finverse_item_id_and_account_id", unique: true
+    t.index ["finverse_item_id"], name: "index_finverse_accounts_on_finverse_item_id"
+  end
+
+  create_table "finverse_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.string "login_identity_id", null: false
+    t.string "institution_id"
+    t.string "name", null: false
+    t.text "access_token", null: false
+    t.text "refresh_token", null: false
+    t.datetime "token_expires_at", null: false
+    t.string "status", default: "good", null: false
+    t.boolean "pending_account_setup", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["family_id"], name: "index_finverse_items_on_family_id"
+    t.index ["login_identity_id"], name: "index_finverse_items_on_login_identity_id", unique: true
   end
 
   create_table "fio_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3451,6 +3481,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_061000) do
   add_foreign_key "financekit_transactions", "entries", on_delete: :nullify
   add_foreign_key "financekit_transactions", "financekit_account_lineages"
   add_foreign_key "financekit_transactions", "financekit_accounts", on_delete: :nullify
+  add_foreign_key "finverse_accounts", "finverse_items"
+  add_foreign_key "finverse_items", "families"
   add_foreign_key "fio_accounts", "fio_items"
   add_foreign_key "fio_items", "families"
   add_foreign_key "goal_accounts", "accounts", on_delete: :restrict

@@ -274,6 +274,19 @@ Rails.application.routes.draw do
       post :new_connection
     end
   end
+  resources :finverse_items, only: %i[show destroy] do
+    collection do
+      post :connect
+      post :callback
+      get :finish
+    end
+    member do
+      post :reconnect
+      post :sync
+      post :link
+    end
+  end
+
   resources :truelayer_items, only: [ :create, :update, :destroy ] do
     collection do
       get :callback

@@ -15,7 +15,7 @@ Rails.application.config.filter_parameters += [
   # "code". Anchored so currency_code, country_code and postal_code stay
   # readable. linking_code binds a mobile SSO login to an account,
   # invite_code opens registration, and access_url is SimpleFIN's credential.
-  /\Acode\z/i, :linking_code, :invite_code, :access_url,
+  /\Acode\z/i, /\Astate\z/i, :linking_code, :invite_code, :access_url,
   # A device code redeems into tokens on its own, so it is a bearer credential in
   # transit; verification_uri_complete embeds the user code, hence all three.
   :device_code, :user_code, :verification_uri_complete,
