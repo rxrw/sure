@@ -84,6 +84,14 @@ module AccountsHelper
     end
   end
 
+  def sidebar_account_groups(groups)
+    hidden_ids = Current.user&.sidebar_hidden_account_ids.to_a.to_set
+    groups.filter_map do |group|
+      visible_accounts = group.accounts.reject { |account| hidden_ids.include?(account.id.to_s) }
+      [ group, visible_accounts ] if visible_accounts.any?
+    end
+  end
+
   # Cache key for `accounts/_account_sidebar_tabs.html.erb`.
   # Kept here (not in the ERB) so the partial stays render-only.
   #
@@ -95,7 +103,7 @@ module AccountsHelper
       .pick(Arel.sql("count(*)"), Arel.sql("max(account_providers.updated_at)"))
 
     [
-      family.build_cache_key("account_sidebar_tabs_v13", invalidate_on_data_updates: true),
+      family.build_cache_key("account_sidebar_tabs_v14", invalidate_on_data_updates: true),
       Current.user&.id,
       Current.account_share_version,
       providers_version,
@@ -118,7 +126,11 @@ module AccountsHelper
       # order, must re-render the sidebar right away rather than after the
       # 12h expiry.
       Current.user&.default_account_order,
-      Current.user&.account_order&.manual? ? Digest::SHA256.hexdigest(Current.user.manual_account_order.to_json) : nil
+      # The saved custom order is rendered with every order (rows carry their
+      # custom position so the sidebar can switch orders without a reload).
+      Current.user ? Digest::SHA256.hexdigest(Current.user.manual_account_order.to_json) : nil,
+      # Hiding or showing accounts in the sidebar settings must re-render too.
+      Digest::SHA256.hexdigest(Current.user&.sidebar_hidden_account_ids.to_a.sort.to_json)
     ]
   end
 

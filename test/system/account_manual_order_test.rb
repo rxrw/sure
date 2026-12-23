@@ -18,7 +18,7 @@ class AccountManualOrderTest < ApplicationSystemTestCase
       assert_equal [ checking.id, plaid.id ], visible_depository_ids.first(2)
       assert_no_selector "[data-sortable-list-target='item'] button", visible: true
 
-      find("button[aria-label='#{I18n.t("accounts.sidebar.sort_mode.start")}']", visible: true).click
+      start_sort_mode
 
       handle = find("[data-sortable-list-target='item'][data-sortable-list-id='#{plaid.id}'] button")
       handle.send_keys(:enter)
@@ -50,7 +50,7 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     visit account_path(checking)
 
     within_testid("account-sidebar-tabs") do
-      find("button[aria-label='#{I18n.t("accounts.sidebar.sort_mode.start")}']", visible: true).click
+      start_sort_mode
 
       handle = find("[data-sortable-list-target='item'][data-sortable-list-id='#{plaid.id}'] button")
       handle.send_keys(:enter)
@@ -69,7 +69,7 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     visit account_path(checking)
 
     within_testid("account-sidebar-tabs") do
-      find("button[aria-label='#{I18n.t("accounts.sidebar.sort_mode.start")}']", visible: true).click
+      start_sort_mode
 
       handle = find("[data-sortable-list-target='item'][data-sortable-list-id='#{plaid.id}'] button")
       handle.send_keys(:enter)
@@ -89,7 +89,7 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     visit account_path(accounts(:depository))
 
     within_testid("account-sidebar-tabs") do
-      find("button[aria-label='#{I18n.t("accounts.sidebar.sort_mode.start")}']", visible: true).click
+      start_sort_mode
     end
 
     # Like a tab that renders no sort toggle: nothing visible to return to.
@@ -130,7 +130,7 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     JS
 
     within_testid("account-sidebar-tabs") do
-      find("button[aria-label='#{I18n.t("accounts.sidebar.sort_mode.start")}']", visible: true).click
+      start_sort_mode
 
       handle = find("[data-sortable-list-target='item'][data-sortable-list-id='#{plaid.id}'] button")
       handle.send_keys(:enter)
@@ -156,7 +156,7 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     visit account_path(checking)
 
     within_testid("account-sidebar-tabs") do
-      find("button[aria-label='#{I18n.t("accounts.sidebar.sort_mode.start")}']", visible: true).click
+      start_sort_mode
 
       handle = find("[data-sortable-list-target='item'][data-sortable-list-id='#{plaid.id}'] button")
       handle.send_keys(:enter)
@@ -179,7 +179,7 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     visit account_path(checking)
 
     within_testid("account-sidebar-tabs") do
-      find("button[aria-label='#{I18n.t("accounts.sidebar.sort_mode.start")}']", visible: true).click
+      start_sort_mode
 
       handle = find("[data-sortable-list-target='item'][data-sortable-list-id='#{plaid.id}'] button")
       handle.send_keys(:enter)
@@ -203,6 +203,67 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     end
 
     assert_eventually { @user.reload.manual_account_order["depository"]&.first(2) == [ plaid.id, checking.id ] }
+  end
+
+  test "the sidebar settings expand and collapse the current tab's groups" do
+    visit account_path(accounts(:depository))
+    settings_label = I18n.t("accounts.sidebar.settings.title")
+
+    within_testid("account-sidebar-tabs") do
+      within("[role='tabpanel']", visible: true) do
+        find("button[aria-label='#{settings_label}']").click
+        click_button I18n.t("accounts.sidebar.expand_all")
+        assert_no_selector "[data-group-key] > details:not([open])"
+
+        find("button[aria-label='#{settings_label}']").click
+        click_button I18n.t("accounts.sidebar.collapse_all")
+        assert_no_selector "[data-group-key] > details[open]"
+      end
+    end
+  end
+
+  test "an account can be hidden and restored through the sidebar dialog" do
+    account = accounts(:connected)
+    row = "[data-sortable-list-target='item'][data-sortable-list-id='#{account.id}']"
+    checkbox = "sidebar_show_#{account.id}"
+    visit account_path(accounts(:depository))
+
+    within_testid("account-sidebar-tabs") do
+      assert_selector row
+      find("button[aria-label='#{I18n.t("accounts.sidebar.settings.title")}']", visible: true).click
+      click_link I18n.t("accounts.sidebar.settings.hide_accounts")
+    end
+    within "dialog[open]" do
+      uncheck checkbox
+      click_button I18n.t("accounts.sidebar_visibility.save")
+    end
+    assert_no_selector "dialog[open]"
+
+    within_testid("account-sidebar-tabs") do
+      assert_no_selector row
+      find("button[aria-label='#{I18n.t("accounts.sidebar.settings.title")}']", visible: true).click
+      click_link I18n.t("accounts.sidebar.settings.hide_accounts_count", count: 1)
+    end
+    within "dialog[open]" do
+      check checkbox
+      click_button I18n.t("accounts.sidebar_visibility.save")
+    end
+    assert_no_selector "dialog[open]"
+    within_testid("account-sidebar-tabs") { assert_selector row }
+  end
+
+  test "starting sort mode twice still restores temporarily opened groups" do
+    visit account_path(accounts(:depository))
+    open_groups_before = open_group_count
+
+    within_testid("account-sidebar-tabs") do
+      start_sort_mode
+      start_sort_mode
+      click_button I18n.t("accounts.sidebar.sort_mode.done")
+      assert_no_selector "[data-sortable-list-target='item'] button", visible: true
+    end
+
+    assert_equal open_groups_before, open_group_count
   end
 
   test "a drag outside sort mode does not move a row" do
@@ -245,5 +306,11 @@ class AccountManualOrderTest < ApplicationSystemTestCase
         sleep 0.1
       end
       pass
+    end
+
+    # Sort mode starts from the sidebar settings menu.
+    def start_sort_mode
+      find("button[aria-label='#{I18n.t("accounts.sidebar.settings.title")}']", visible: true).click
+      click_button I18n.t("accounts.sidebar.settings.reorder")
     end
 end
