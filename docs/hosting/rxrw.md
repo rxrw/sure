@@ -6,12 +6,14 @@
 
 推送到 `main` 会触发 **Publish multi-platform Docker image**。也可在 Actions 中对 main 手动运行。两个原生 Linux runner 分别构建 amd64 和 arm64 镜像，验证首次启动、登录表单、版本标记、pg_dump 和 Sidekiq 注册。两边都成功后发布一个多架构标签 `ghcr.io/rxrw/sure:sha-<完整提交号>`。以 publish 作业摘要为准。PR 只测试。PR 和 main 推送分别使用目标分支和推送前版本的表结构与迁移记录演练升级。发布后会校验双架构清单并实际拉取镜像核对提交号。原项目的发布和 Render 部署入口在本仓库中跳过。
 
+当提交仍是 main 分支最新版本时，验证通过后将同一份多架构镜像标记为 `main` 和 `latest`，并核对三个标签的摘要。重跑旧提交不会回退这两个标签。
+
 ## 替换现有 Compose 部署
 
 适用于已有 `web`、`worker` 服务的部署。先确认当前应用版本、数据库主版本与目标版本的升级要求，尤其是[加密迁移及备份恢复](docker.md)。如果部署版本早于 PR 的目标分支，先用脱敏副本演练。保留当前 Compose 项目名、所有原有配置文件、卷、.env、SECRET_KEY_BASE 和加密密钥。不要同时升级 PostgreSQL。
 
 1. 在现有部署目录记录 `docker compose images` 和旧镜像摘要。暂停写入，使用现有备份流程保存数据库、上传文件和配置，验证可恢复。有 backup 服务的版本可用 `docker compose run --rm backup create`。
-2. 将本仓库根目录的 `compose.rxrw.yml` 放在原配置旁边。把发布摘要中的整行 `RXRW_IMAGE=...` 写入原 .env。若需要按内容固定版本，可改用 `ghcr.io/rxrw/sure@sha256:...`。
+2. 将本仓库根目录的 `compose.rxrw.yml` 放在原配置旁边。默认跟随 `ghcr.io/rxrw/sure:main`。若 .env 已固定旧版，改为 `RXRW_IMAGE=ghcr.io/rxrw/sure:main`。如需按提交部署，使用发布摘要中的 `RXRW_IMAGE=...`。若需要按内容固定版本，可改用 `ghcr.io/rxrw/sure@sha256:...`。
 3. 以下命令假设原文件为 compose.yml。若已有多个 -f 参数，保留原顺序并把覆盖文件放在最后。核对输出中的数据库和缓存镜像未变。先拉取，再停后台任务，等待 Web 完成迁移。
 
 ```bash

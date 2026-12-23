@@ -1,7 +1,7 @@
 # Overlay for an existing Sure installation. Pin all Rails processes together.
 services:
   web:
-    image: &app_image "${RXRW_IMAGE:?Set RXRW_IMAGE to a tested image tag or digest}"
+    image: &app_image "${RXRW_IMAGE:-ghcr.io/rxrw/sure:main}"
   worker:
     image: *app_image
   backup:

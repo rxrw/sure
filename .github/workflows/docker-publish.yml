@@ -88,10 +88,12 @@ jobs:
           retention-days: 1
 
   publish:
+    concurrency: publish-sure-main
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
+      contents: read
       packages: write
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -111,3 +113,23 @@ jobs:
           docker pull "$tag"
           docker run --rm --entrypoint sh "$tag" -c 'test "$BUILD_COMMIT_SHA" = "$1"' sh "$GITHUB_SHA"
           echo "RXRW_IMAGE=$tag" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Promote the current main commit to main and latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$GITHUB_SHA" != "$head_sha" ]]; then
+            echo "A newer commit is on main. Keeping only the SHA tag."
+            exit 0
+          fi
+
+          digest() {
+            docker buildx imagetools inspect "$1" --raw | sha256sum | cut -d ' ' -f1
+          }
+          expected=$(digest "$IMAGE:sha-$GITHUB_SHA")
+          docker buildx imagetools create -t "$IMAGE:main" -t "$IMAGE:latest" "$IMAGE@sha256:$expected"
+          for alias in main latest; do
+            test "$(digest "$IMAGE:$alias")" = "$expected"
+          done
+          echo "Verified $IMAGE:main and $IMAGE:latest at sha256:$expected" >> "$GITHUB_STEP_SUMMARY"
