@@ -1,12 +1,12 @@
 zh-CN:
   finverse_items:
     connect: 连接香港银行
-    setup_description: 连接香港存款账户，同步已入账流水和余额。Finverse 可能对真实连接收费。
+    setup_description: 连接香港存款账户和信用卡，同步已入账流水和余额。Finverse 可能对真实连接收费。
     bank_sync: 银行同步
     manage: 管理银行账户
     not_configured: 请先在自托管 Sure 配置 Finverse 凭据和数据库加密。
     authorization_failed: Finverse 授权未完成，请从银行同步重新发起授权。
-    authorized: 银行已授权，Sure 正在读取存款账户。
+    authorized: 银行已授权，Sure 正在读取账户。
     reconnect: 重新授权
     reconnect_required: 需要重新授权此银行。
     sync: 同步
@@ -16,17 +16,17 @@ zh-CN:
     disconnect_confirm: 撤销 Sure 对该银行的访问权限并保留现有账目？
     disconnected: 已断开 Finverse，现有账目已保留。
     disconnect_failed: 未能断开银行连接。请重试，或在 Finverse 里撤销连接。
-    no_accounts: 暂未取得存款账户。Finverse 读取完成后可再次同步。
-    no_ledger_accounts: Sure 中没有该币种的未关联存款账户。
-    new_ledger_account: 新建存款账户
+    no_accounts: 暂未取得可同步的账户。Finverse 读取完成后可再次同步。
+    no_ledger_accounts: Sure 中没有同类型、同币种的未关联账户。
+    new_ledger_account: 新建账户
     ledger_account: Sure 账户
     start_date: 流水同步起始日
     start_date_hint: 请选择晚于此 Sure 账户最后一笔现有流水的日期。
     link: 关联账户
     account_linked: 已关联账户，同步已提交。
-    link_failed: 请选择同币种的未关联存款账户，并确保起始日晚于最后一笔现有流水。
+    link_failed: 请选择同类型、同币种的未关联账户，并确保起始日晚于最后一笔现有流水。
     syncer:
-      importing_accounts: 正在读取 Finverse 存款账户
+      importing_accounts: 正在读取 Finverse 账户
       data_waiting: Finverse 还在读取银行数据，请稍后再次同步。
       checking_account_configuration: 正在检查账户关联
       accounts_need_setup: "%{count} 个账户待关联"

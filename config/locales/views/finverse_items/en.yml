@@ -1,12 +1,12 @@
 en:
   finverse_items:
     connect: Connect a Hong Kong bank
-    setup_description: Connect Hong Kong deposit accounts to sync posted transactions and balances. Finverse may charge for live connections.
+    setup_description: Connect Hong Kong deposit accounts and credit cards to sync posted transactions and balances. Finverse may charge for live connections.
     bank_sync: Bank sync
     manage: Manage connected accounts
     not_configured: Finverse requires a self-hosted instance with Active Record encryption and Finverse credentials configured.
     authorization_failed: Finverse authorization did not complete. Start a new authorization from Bank sync.
-    authorized: Bank authorized. Sure is fetching its deposit accounts.
+    authorized: Bank authorized. Sure is fetching its accounts.
     reconnect: Reauthorize bank
     reconnect_required: This connection needs reauthorization.
     sync: Sync
@@ -16,17 +16,17 @@ en:
     disconnect_confirm: Revoke Sure’s access to this bank and keep its existing ledger entries?
     disconnected: Finverse disconnected. Existing ledger entries were kept.
     disconnect_failed: Sure could not disconnect this bank. Try again or revoke the connection in Finverse.
-    no_accounts: No deposit accounts are available yet. Sync again after Finverse finishes retrieving data.
-    no_ledger_accounts: There is no unlinked deposit account in Sure for this currency.
-    new_ledger_account: Add a deposit account
+    no_accounts: No supported accounts are available yet. Sync again after Finverse finishes retrieving data.
+    no_ledger_accounts: There is no unlinked Sure account of this type and currency.
+    new_ledger_account: Add an account
     ledger_account: Sure account
     start_date: First transaction date
     start_date_hint: Choose a date after the last existing transaction on the Sure account.
     link: Link account
     account_linked: Account linked. Sync queued.
-    link_failed: Choose an unlinked deposit account in the same currency and a start date after its last transaction.
+    link_failed: Choose an unlinked account of the same type and currency and a start date after its last transaction.
     syncer:
-      importing_accounts: Fetching Finverse deposit accounts
+      importing_accounts: Fetching Finverse accounts
       data_waiting: Finverse has not finished retrieving bank data. Try syncing again.
       checking_account_configuration: Checking linked accounts
       accounts_need_setup:

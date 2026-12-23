@@ -14,7 +14,8 @@ class FinverseItemsController < ApplicationController
 
   def show
     @bank_accounts = @item.finverse_accounts.includes(:account).order(:name)
-    @ledger_accounts = Current.user.accessible_accounts.visible_manual.where(accountable_type: "Depository")
+    @ledger_accounts = Current.user.accessible_accounts.historical.manual
+      .where(accountable_type: FinverseAccount::SUPPORTED_ACCOUNTABLE_TYPES)
       .order(:name).select { |account| AccountPolicy.new(Current.user, account).permits?(:write) }
   end
 
@@ -81,7 +82,7 @@ class FinverseItemsController < ApplicationController
 
   def link
     bank_account = @item.finverse_accounts.find(params[:finverse_account_id])
-    account = Current.family.accounts.visible.find(params[:account_id])
+    account = Current.family.accounts.historical.find(params[:account_id])
     return unless require_account_permission!(account, :write, redirect_path: finverse_item_path(@item))
 
     bank_account.link!(account, start_date: Date.iso8601(params[:start_date].to_s))

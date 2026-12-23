@@ -67,4 +67,39 @@ class FinverseItemTest < ActiveSupport::TestCase
     assert_raises(Provider::Finverse::ReauthorizationRequired) { item.import_latest_finverse_data }
     assert item.reload.requires_update?
   end
+
+  test "credit cards sync their ledger balances as debt and only link to credit cards" do
+    account = accounts(:credit_card)
+    account.entries.where(entryable_type: "Transaction").delete_all
+    item = account.family.finverse_items.create!(login_identity_id: "card-identity", name: "Finverse",
+      access_token: "identity-token", refresh_token: "refresh", token_expires_at: 1.hour.from_now)
+    snapshot = { "account_id" => "card", "account_type" => { "type" => "CARD", "subtype" => "CREDIT_CARD" },
+      "account_name" => "Card", "account_currency" => account.currency,
+      "ledger_balance" => { "currency" => account.currency, "value" => "-230.12" } }
+    card = item.finverse_accounts.build(account_id: "card")
+    card.update_snapshot!(snapshot)
+    assert_equal "CreditCard", card.accountable_type
+    assert_raises(FinverseAccount::AccountDataError) do
+      card.link!(accounts(:depository), start_date: Date.current.yesterday)
+    end
+    card.link!(account, start_date: Date.current.yesterday)
+    provider = mock
+    provider.expects(:transactions).returns([])
+    card.import!(provider: provider, token: "identity-token", snapshot: snapshot,
+      snapshot_at: Time.current, requested_start: nil)
+    assert_equal BigDecimal("230.12"), card.reload.current_balance
+  end
+
+  test "a disabled deposit can be mapped without activating the ledger account" do
+    account = accounts(:depository)
+    account.update!(status: :disabled)
+    latest = account.entries.where(entryable_type: "Transaction").maximum(:date)
+    start = latest ? latest.tomorrow : Date.current
+    item = account.family.finverse_items.create!(login_identity_id: "disabled-identity", name: "Finverse",
+      access_token: "identity-token", refresh_token: "refresh", token_expires_at: 1.hour.from_now)
+    deposit = item.finverse_accounts.create!(account_id: "deposit", name: "Deposit", currency: account.currency)
+    deposit.link!(account, start_date: start)
+    assert_equal account, deposit.reload.account
+    assert account.reload.disabled?
+  end
 end

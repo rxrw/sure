@@ -3,14 +3,24 @@
 class FinverseAccount < ProviderAccount
   SOURCE = "finverse"
   LOOKBACK_DAYS = 14
+  SUPPORTED_ACCOUNTABLE_TYPES = %w[Depository CreditCard].freeze
   AccountDataError = Class.new(Provider::Finverse::ApiError)
 
   belongs_to :finverse_item
 
+  validates :accountable_type, inclusion: { in: SUPPORTED_ACCOUNTABLE_TYPES }
+
   def self.supported?(record)
-    record.dig("account_type", "type") == "DEPOSIT" &&
+    snapshot_accountable_type(record).present? &&
       !record.values_at("is_parent", "is_closed", "is_excluded").include?(true) &&
       snapshot_currency(record) != "XXX"
+  end
+
+  def self.snapshot_accountable_type(record)
+    case record.dig("account_type", "type")
+    when "DEPOSIT" then "Depository"
+    when "CARD" then "CreditCard" if record.dig("account_type", "subtype") == "CREDIT_CARD"
+    end
   end
 
   def self.snapshot_currency(record)
@@ -19,17 +29,18 @@ class FinverseAccount < ProviderAccount
 
   def update_snapshot!(record)
     code = self.class.snapshot_currency(record)
-    unless code.is_a?(String) && Money::Currency.new(code).iso_code == code && account_id.present?
-      raise AccountDataError, "Finverse returned an invalid deposit account"
+    type = self.class.snapshot_accountable_type(record)
+    unless type && code.is_a?(String) && Money::Currency.new(code).iso_code == code && account_id.present?
+      raise AccountDataError, "Finverse returned an invalid account"
     end
-    if persisted? && currency != code
-      raise AccountDataError, "Finverse changed the currency of a deposit account"
+    if persisted? && (currency != code || accountable_type != type)
+      raise AccountDataError, "Finverse changed the type or currency of a linked account snapshot"
     end
 
     label = record["account_nickname"].presence || record["account_name"].presence || "Finverse"
     masked_number = record["account_number_masked"].to_s
     last_four = masked_number.last(4) if masked_number.match?(/\d{4}\z/)
-    update!(name: [ label, ("••#{last_four}" if last_four) ].compact.join(" "), currency: code)
+    update!(name: [ label, ("••#{last_four}" if last_four) ].compact.join(" "), currency: code, accountable_type: type)
   rescue Money::Currency::UnknownCurrencyError
     raise AccountDataError, "Finverse returned an unsupported currency", cause: nil
   end
@@ -37,10 +48,10 @@ class FinverseAccount < ProviderAccount
   def link!(target, start_date:)
     target.with_lock do
       with_lock do
-        unless target.family_id == finverse_item.family_id && target.status.in?(Account::VISIBLE_STATUSES) &&
-               target.accountable_type == "Depository" && target.currency == currency &&
+        unless target.family_id == finverse_item.family_id && target.status.in?(Account::HISTORICAL_STATUSES) &&
+               target.accountable_type == accountable_type && target.currency == currency &&
                !target.linked? && !account_provider
-          raise AccountDataError, "Select an unlinked deposit account in the same currency"
+          raise AccountDataError, "Select an unlinked account of the same type and currency"
         end
 
         latest_existing = target.entries.where(entryable_type: "Transaction").maximum(:date)
@@ -58,11 +69,12 @@ class FinverseAccount < ProviderAccount
   end
 
   def import!(provider:, token:, snapshot:, snapshot_at:, requested_start:)
-    raise AccountDataError, "The linked deposit account is missing from Finverse" unless snapshot
+    raise AccountDataError, "The linked account is missing from Finverse" unless snapshot
     return if last_imported_snapshot_at && snapshot_at <= last_imported_snapshot_at && requested_start.nil?
 
     target = account
     balance = amount_for(snapshot["ledger_balance"] || snapshot["balance"])
+    balance = -balance if accountable_type == "CreditCard"
     snapshot_date = snapshot_at.in_time_zone("Asia/Hong_Kong").to_date
     recent_start = last_imported_snapshot_at&.in_time_zone("Asia/Hong_Kong")&.to_date&.-(LOOKBACK_DAYS)
     start = [ sync_start_date, requested_start || recent_start ].compact.max
@@ -71,7 +83,8 @@ class FinverseAccount < ProviderAccount
 
     target.with_lock do
       reload
-      unless account_provider&.account_id == target.id && target.currency == currency && target.status.in?(Account::VISIBLE_STATUSES)
+      unless account_provider&.account_id == target.id && target.currency == currency &&
+             target.accountable_type == accountable_type && target.status.in?(Account::VISIBLE_STATUSES)
         raise AccountDataError, "The local account changed during Finverse sync"
       end
 

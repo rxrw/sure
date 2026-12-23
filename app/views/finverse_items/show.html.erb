@@ -38,10 +38,11 @@
           <%= render DS::Link.new(text: account.name, href: account_path(account)) %>
         <% end %>
       <% elsif FinverseItem.available? %>
-        <% eligible = @ledger_accounts.select { |account| account.currency == bank_account.currency } %>
+      <% eligible = @ledger_accounts.select { |account| account.currency == bank_account.currency && account.accountable_type == bank_account.accountable_type } %>
         <% if eligible.empty? %>
           <p class="text-sm text-secondary"><%= t("finverse_items.no_ledger_accounts") %></p>
-          <%= render DS::Link.new(text: t("finverse_items.new_ledger_account"), href: new_depository_path) %>
+          <% new_account_path = bank_account.accountable_type == "CreditCard" ? new_credit_card_path : new_depository_path %>
+          <%= render DS::Link.new(text: t("finverse_items.new_ledger_account"), href: new_account_path) %>
         <% else %>
           <%= styled_form_with url: link_finverse_item_path(@item), class: "space-y-3" do |form| %>
             <%= hidden_field_tag :finverse_account_id, bank_account.id, id: nil %>
