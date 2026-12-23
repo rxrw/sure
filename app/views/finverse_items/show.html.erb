@@ -9,7 +9,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <% unless @item.requires_update? %>
         <%= render DS::Button.new(text: t("finverse_items.sync"), href: sync_finverse_item_path(@item), method: :post) %>
-        <% if @bank_accounts.any?(&:account) %>
+        <% if @bank_accounts.any? { |bank_account| bank_account.account && !bank_account.balance_only? } %>
           <%= render DS::Button.new(text: t("finverse_items.sync_history"), href: sync_finverse_item_path(@item, history: "1"), method: :post) %>
         <% end %>
       <% end %>
@@ -33,15 +33,19 @@
   <% @bank_accounts.each do |bank_account| %>
     <section class="space-y-3 rounded-lg border border-primary bg-container p-4">
       <h2 class="text-base font-medium text-primary"><%= bank_account.name %> · <%= bank_account.currency %></h2>
+      <% if bank_account.balance_only? %>
+        <p class="text-sm text-secondary"><%= t("finverse_items.investment_balance_only") %></p>
+      <% end %>
       <% if (account = bank_account.account) %>
         <% if AccountPolicy.new(Current.user, account).permits?(:read) %>
           <%= render DS::Link.new(text: account.name, href: account_path(account)) %>
         <% end %>
       <% elsif FinverseItem.available? %>
-      <% eligible = @ledger_accounts.select { |account| account.currency == bank_account.currency && account.accountable_type == bank_account.accountable_type } %>
+        <% eligible = @ledger_accounts.select { |account| account.currency == bank_account.currency && account.accountable_type == bank_account.accountable_type } %>
         <% if eligible.empty? %>
           <p class="text-sm text-secondary"><%= t("finverse_items.no_ledger_accounts") %></p>
-          <% new_account_path = bank_account.accountable_type == "CreditCard" ? new_credit_card_path : new_depository_path %>
+          <% new_account_path = { "Depository" => new_depository_path, "CreditCard" => new_credit_card_path,
+                                  "Investment" => new_investment_path }.fetch(bank_account.accountable_type) %>
           <%= render DS::Link.new(text: t("finverse_items.new_ledger_account"), href: new_account_path) %>
         <% else %>
           <%= styled_form_with url: link_finverse_item_path(@item), class: "space-y-3" do |form| %>
@@ -49,9 +53,11 @@
             <%= form.select :account_id, eligible.map { |account| [ account.name, account.id ] },
                             { label: t("finverse_items.ledger_account"), include_blank: true },
                             { required: true, id: "ledger_account_#{bank_account.id}" } %>
-            <%= form.date_field :start_date, label: t("finverse_items.start_date"),
-                                required: true, id: "start_date_#{bank_account.id}" %>
-            <p class="text-sm text-secondary"><%= t("finverse_items.start_date_hint") %></p>
+            <% unless bank_account.balance_only? %>
+              <%= form.date_field :start_date, label: t("finverse_items.start_date"),
+                                  required: true, id: "start_date_#{bank_account.id}" %>
+              <p class="text-sm text-secondary"><%= t("finverse_items.start_date_hint") %></p>
+            <% end %>
             <%= form.submit t("finverse_items.link") %>
           <% end %>
         <% end %>

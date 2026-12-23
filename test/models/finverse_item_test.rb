@@ -102,4 +102,39 @@ class FinverseItemTest < ActiveSupport::TestCase
     assert_equal account, deposit.reload.account
     assert account.reload.disabled?
   end
+
+  test "a securities account imports its value without relying on transaction data" do
+    account = accounts(:investment)
+    item = account.family.finverse_items.create!(login_identity_id: "investment-identity", name: "Finverse",
+      access_token: "identity-token", refresh_token: "refresh", token_expires_at: 1.hour.from_now)
+    provider = mock
+    item.stubs(:provider).returns(provider)
+    FinverseItem.stubs(:available?).returns(true)
+    snapshot_at = Time.current
+    provider.expects(:identity).with("identity-token").twice.returns(
+      "login_identity_id" => "investment-identity", "status" => "DATA_AVAILABLE",
+      "last_success" => snapshot_at.iso8601, "product_status" => { "online_transactions" => { "status" => "PENDING" } }
+    )
+    provider.expects(:accounts).with("identity-token").twice.returns(
+      "accounts" => [ { "account_id" => "securities", "account_name" => "Investment Services",
+        "account_type" => { "type" => "INVESTMENT", "subtype" => "SECURITIES" }, "account_currency" => account.currency,
+        "balance" => { "value" => "413.27", "currency" => account.currency },
+        "ledger_balance" => { "value" => "100.00", "currency" => account.currency } } ]
+    )
+    provider.expects(:transactions).never
+
+    item.perform_sync(item.syncs.create!)
+    investment = item.finverse_accounts.sole
+    assert investment.balance_only?
+    investment.link!(account)
+    assert_nil investment.reload.sync_start_date
+
+    sync = item.syncs.create!
+    assert_no_changes -> { account.entries.where(entryable_type: %w[Transaction Trade]).count } do
+      item.perform_sync(sync)
+    end
+    assert_equal BigDecimal("413.27"), investment.reload.current_balance
+    assert_equal BigDecimal("413.27"), account.reload.balance
+    assert_equal account, sync.children.sole.syncable
+  end
 end

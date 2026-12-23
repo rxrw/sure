@@ -1,7 +1,7 @@
 en:
   finverse_items:
     connect: Connect a Hong Kong bank
-    setup_description: Connect Hong Kong deposit accounts and credit cards to sync posted transactions and balances. Finverse may charge for live connections.
+    setup_description: Sync Hong Kong deposit and credit card transactions and balances, and total balances for investment accounts. Finverse may charge for live connections.
     bank_sync: Bank sync
     manage: Manage connected accounts
     not_configured: Finverse requires a self-hosted instance with Active Record encryption and Finverse credentials configured.
@@ -25,6 +25,8 @@ en:
     link: Link account
     account_linked: Account linked. Sync queued.
     link_failed: Choose an unlinked account of the same type and currency and a start date after its last transaction.
+    link_balance_failed: Choose an unlinked investment account in the same currency.
+    investment_balance_only: Syncs the total balance reported by Finverse. Holdings and trades are maintained separately.
     syncer:
       importing_accounts: Fetching Finverse accounts
       data_waiting: Finverse has not finished retrieving bank data. Try syncing again.

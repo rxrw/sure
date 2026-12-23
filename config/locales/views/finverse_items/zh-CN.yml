@@ -1,7 +1,7 @@
 zh-CN:
   finverse_items:
     connect: 连接香港银行
-    setup_description: 连接香港存款账户和信用卡，同步已入账流水和余额。Finverse 可能对真实连接收费。
+    setup_description: 同步香港存款账户和信用卡的已入账流水及余额，以及投资账户的总余额。Finverse 可能对真实连接收费。
     bank_sync: 银行同步
     manage: 管理银行账户
     not_configured: 请先在自托管 Sure 配置 Finverse 凭据和数据库加密。
@@ -25,6 +25,8 @@ zh-CN:
     link: 关联账户
     account_linked: 已关联账户，同步已提交。
     link_failed: 请选择同类型、同币种的未关联账户，并确保起始日晚于最后一笔现有流水。
+    link_balance_failed: 请选择同币种的未关联投资账户。
+    investment_balance_only: 同步 Finverse 返回的账户总余额。持仓和交易明细单独维护。
     syncer:
       importing_accounts: 正在读取 Finverse 账户
       data_waiting: Finverse 还在读取银行数据，请稍后再次同步。

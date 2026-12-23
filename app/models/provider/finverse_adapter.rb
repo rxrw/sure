@@ -13,7 +13,7 @@ class Provider::FinverseAdapter < Provider::Base
                       }
 
   def self.supported_account_types
-    %w[Depository]
+    FinverseAccount::SUPPORTED_ACCOUNTABLE_TYPES
   end
 
   def provider_name = "finverse"

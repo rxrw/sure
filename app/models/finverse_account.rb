@@ -3,7 +3,7 @@
 class FinverseAccount < ProviderAccount
   SOURCE = "finverse"
   LOOKBACK_DAYS = 14
-  SUPPORTED_ACCOUNTABLE_TYPES = %w[Depository CreditCard].freeze
+  SUPPORTED_ACCOUNTABLE_TYPES = %w[Depository CreditCard Investment].freeze
   AccountDataError = Class.new(Provider::Finverse::ApiError)
 
   belongs_to :finverse_item
@@ -20,6 +20,7 @@ class FinverseAccount < ProviderAccount
     case record.dig("account_type", "type")
     when "DEPOSIT" then "Depository"
     when "CARD" then "CreditCard" if record.dig("account_type", "subtype") == "CREDIT_CARD"
+    when "INVESTMENT" then "Investment" if record.dig("account_type", "subtype") == "SECURITIES"
     end
   end
 
@@ -45,7 +46,9 @@ class FinverseAccount < ProviderAccount
     raise AccountDataError, "Finverse returned an unsupported currency", cause: nil
   end
 
-  def link!(target, start_date:)
+  def balance_only? = accountable_type == "Investment"
+
+  def link!(target, start_date: nil)
     target.with_lock do
       with_lock do
         unless target.family_id == finverse_item.family_id && target.status.in?(Account::HISTORICAL_STATUSES) &&
@@ -54,15 +57,8 @@ class FinverseAccount < ProviderAccount
           raise AccountDataError, "Select an unlinked account of the same type and currency"
         end
 
-        latest_existing = target.entries.where(entryable_type: "Transaction").maximum(:date)
-        if latest_existing && start_date <= latest_existing
-          raise AccountDataError, "The first sync date must be after the last existing transaction"
-        end
-        if start_date > Time.current.in_time_zone("Asia/Hong_Kong").to_date.tomorrow
-          raise AccountDataError, "The first sync date cannot be later than tomorrow"
-        end
-
-        update!(sync_start_date: start_date, last_imported_snapshot_at: nil)
+        validate_transaction_start_date!(target, start_date) unless balance_only?
+        update!(sync_start_date: balance_only? ? nil : start_date, last_imported_snapshot_at: nil)
         create_account_provider!(account: target)
       end
     end
@@ -70,16 +66,14 @@ class FinverseAccount < ProviderAccount
 
   def import!(provider:, token:, snapshot:, snapshot_at:, requested_start:)
     raise AccountDataError, "The linked account is missing from Finverse" unless snapshot
-    return if last_imported_snapshot_at && snapshot_at <= last_imported_snapshot_at && requested_start.nil?
+    return if last_imported_snapshot_at && snapshot_at <= last_imported_snapshot_at && (balance_only? || requested_start.nil?)
 
     target = account
-    balance = amount_for(snapshot["ledger_balance"] || snapshot["balance"])
+    reported_balance = balance_only? ? snapshot["balance"] : (snapshot["ledger_balance"] || snapshot["balance"])
+    balance = amount_for(reported_balance)
     balance = -balance if accountable_type == "CreditCard"
     snapshot_date = snapshot_at.in_time_zone("Asia/Hong_Kong").to_date
-    recent_start = last_imported_snapshot_at&.in_time_zone("Asia/Hong_Kong")&.to_date&.-(LOOKBACK_DAYS)
-    start = [ sync_start_date, requested_start || recent_start ].compact.max
-    transactions = provider.transactions(token, account_id: account_id, since: start)
-    entries = transactions.filter_map { |record| transaction_attributes(record, start, snapshot_date) }
+    entries = balance_only? ? [] : posted_entries(provider, token, requested_start, snapshot_date)
 
     target.with_lock do
       reload
@@ -88,15 +82,7 @@ class FinverseAccount < ProviderAccount
         raise AccountDataError, "The local account changed during Finverse sync"
       end
 
-      adapter = Account::ProviderImportAdapter.new(target)
-      entries.each do |entry|
-        if target.entries.where(entryable_type: "Transaction", date: entry[:date], currency: currency, amount: entry[:amount])
-                 .where("source IS DISTINCT FROM ?", SOURCE).exists?
-          raise AccountDataError, "A Finverse transaction overlaps an existing ledger entry"
-        end
-
-        adapter.import_transaction(**entry, source: SOURCE, currency: currency, allow_heuristic_matching: false)
-      end
+      import_transactions!(target, entries) if entries.any?
 
       result = target.set_current_balance(balance, date: snapshot_date, schedule_sync: false)
       raise AccountDataError, "Sure could not record the Finverse balance" unless result.success?
@@ -107,6 +93,38 @@ class FinverseAccount < ProviderAccount
   end
 
   private
+    def validate_transaction_start_date!(target, start_date)
+      raise AccountDataError, "Select a first sync date" unless start_date
+
+      latest_existing = target.entries.where(entryable_type: "Transaction").maximum(:date)
+      if latest_existing && start_date <= latest_existing
+        raise AccountDataError, "The first sync date must be after the last existing transaction"
+      end
+      if start_date > Time.current.in_time_zone("Asia/Hong_Kong").to_date.tomorrow
+        raise AccountDataError, "The first sync date cannot be later than tomorrow"
+      end
+    end
+
+    def posted_entries(provider, token, requested_start, snapshot_date)
+      recent_start = last_imported_snapshot_at&.in_time_zone("Asia/Hong_Kong")&.to_date&.-(LOOKBACK_DAYS)
+      start = [ sync_start_date, requested_start || recent_start ].compact.max
+      provider.transactions(token, account_id: account_id, since: start).filter_map do |record|
+        transaction_attributes(record, start, snapshot_date)
+      end
+    end
+
+    def import_transactions!(target, entries)
+      adapter = Account::ProviderImportAdapter.new(target)
+      entries.each do |entry|
+        if target.entries.where(entryable_type: "Transaction", date: entry[:date], currency: currency, amount: entry[:amount])
+                 .where("source IS DISTINCT FROM ?", SOURCE).exists?
+          raise AccountDataError, "A Finverse transaction overlaps an existing ledger entry"
+        end
+
+        adapter.import_transaction(**entry, source: SOURCE, currency: currency, allow_heuristic_matching: false)
+      end
+    end
+
     def transaction_attributes(record, start, snapshot_date)
       return if record["is_pending"] == true || record["status"].to_s.upcase == "PENDING"
       return if record["transaction_state"].present? && record["transaction_state"] != "ACTIVE"

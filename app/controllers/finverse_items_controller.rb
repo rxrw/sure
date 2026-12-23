@@ -85,11 +85,13 @@ class FinverseItemsController < ApplicationController
     account = Current.family.accounts.historical.find(params[:account_id])
     return unless require_account_permission!(account, :write, redirect_path: finverse_item_path(@item))
 
-    bank_account.link!(account, start_date: Date.iso8601(params[:start_date].to_s))
+    start_date = Date.iso8601(params[:start_date].to_s) unless bank_account.balance_only?
+    bank_account.link!(account, start_date: start_date)
     @item.sync_later
     redirect_to finverse_item_path(@item), notice: t("finverse_items.account_linked"), status: :see_other
   rescue FinverseAccount::AccountDataError, Date::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
-    redirect_to finverse_item_path(@item), alert: t("finverse_items.link_failed"), status: :see_other
+    key = bank_account&.balance_only? ? "link_balance_failed" : "link_failed"
+    redirect_to finverse_item_path(@item), alert: t("finverse_items.#{key}"), status: :see_other
   end
 
   def destroy

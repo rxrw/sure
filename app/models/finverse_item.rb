@@ -127,7 +127,7 @@ class FinverseItem < ProviderItem
   def process_accounts
     @processed_account_ids = []
     finverse_accounts.joins(:account).merge(Account.visible).includes(:account).map do |provider_account|
-      if @transaction_health.present? && @transaction_health != "SUCCESS"
+      if !provider_account.balance_only? && @transaction_health.present? && @transaction_health != "SUCCESS"
         raise Provider::Finverse::ApiError, "Finverse has not confirmed transaction data is ready"
       end
 
