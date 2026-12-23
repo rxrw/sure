@@ -32,6 +32,22 @@ class OnchainWalletItemsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "a[href=?]", new_wallet_onchain_wallet_items_path
+    assert_select "form[action=?] input[type=password][name=?]",
+                  configure_blockscout_onchain_wallet_items_path, "onchain_wallet_item[blockscout_api_key]"
+    assert_nil @family.onchain_wallet_item
+  end
+
+  test "a Blockscout Pro key can be saved before linking a wallet" do
+    key = "proapi_test_setup"
+    patch configure_blockscout_onchain_wallet_items_url,
+          params: { onchain_wallet_item: { blockscout_api_key: " #{key} " } }, as: :turbo_stream
+
+    assert_response :success
+    item = @family.onchain_wallet_item
+    assert_equal key, item.onchain_credentials[:blockscout_api_key]
+    assert_not_includes item.blockscout_api_key_before_type_cast, key
+    assert_empty item.onchain_wallet_accounts
+    assert_no_match key, response.body
   end
 
   test "the settings panel renders the tracked wallets and the connection settings" do
@@ -409,6 +425,19 @@ class OnchainWalletItemsControllerTest < ActionDispatch::IntegrationTest
 
     patch onchain_wallet_item_url(item), params: { onchain_wallet_item: { etherscan_api_key: "" } }
     assert_equal "abc123", item.reload.etherscan_api_key
+  end
+
+  test "a blank Blockscout Pro field keeps the saved key until removal is selected" do
+    item = create_onchain_wallet_item(family: @family, blockscout_api_key: "proapi_test_saved", etherscan_api_key: "etherscan_test")
+
+    patch onchain_wallet_item_url(item),
+          params: { onchain_wallet_item: { blockscout_api_key: "", remove_blockscout_api_key: "0" } }
+    assert_equal "proapi_test_saved", item.reload.blockscout_api_key
+
+    patch onchain_wallet_item_url(item),
+          params: { onchain_wallet_item: { blockscout_api_key: "", remove_blockscout_api_key: "1" } }
+    assert_nil item.reload.blockscout_api_key
+    assert_equal "etherscan_test", item.etherscan_api_key
   end
 
   test "update stores the date before which transfers are ignored" do

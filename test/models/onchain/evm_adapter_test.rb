@@ -332,6 +332,53 @@ class Onchain::EvmAdapterTest < ActiveSupport::TestCase
     assert_instance_of Provider::Etherscan, keyed.history_backend
   end
 
+  test "Blockscout Pro authenticates detection, balances and each history page on the selected chain" do
+    keyed = Onchain::Chains.adapter_for("optimism", credentials: { blockscout_api_key: "proapi_test" })
+    address_url = "https://api.blockscout.com/10/api/v2/addresses/#{ADDRESS}"
+    auth = { "Authorization" => "Bearer proapi_test" }
+    json = { "Content-Type" => "application/json" }
+
+    summary = stub_request(:get, address_url).with(headers: auth)
+      .to_return(body: { "coin_balance" => "1000000000000000000" }.to_json, headers: json)
+    stub_request(:get, "#{address_url}/token-balances").with(headers: auth)
+      .to_return(body: [ erc20(contract: USDC, symbol: "USDC", value: "2500000") ].to_json, headers: json)
+    stub_request(:get, "#{address_url}/transactions").with(headers: auth)
+      .to_return(body: { "items" => [], "next_page_params" => nil }.to_json, headers: json)
+    stub_request(:get, "#{address_url}/token-transfers?type=ERC-20").with(headers: auth)
+      .to_return(body: {
+        "items" => [ token_transfer(hash: "0xfirst", log_index: 2, value: "1000000") ],
+        "next_page_params" => { "block_number" => 123 }
+      }.to_json, headers: json)
+    stub_request(:get, "#{address_url}/token-transfers?type=ERC-20&block_number=123").with(headers: auth)
+      .to_return(body: {
+        "items" => [ token_transfer(hash: "0xsecond", log_index: 4, value: "1500000") ],
+        "next_page_params" => nil
+      }.to_json, headers: json)
+
+    assert keyed.has_activity?(ADDRESS)
+    snapshot = keyed.fetch_snapshot(ADDRESS)
+
+    assert_requested summary, times: 2
+    assert_equal BigDecimal("1"), snapshot.find_asset(kind: "native").quantity
+    assert_equal BigDecimal("2.5"), snapshot.find_asset(kind: "erc20", contract: USDC).quantity
+    assert_equal %w[0xfirst_2 0xsecond_4], snapshot.movements.map(&:external_id)
+    assert_not snapshot.history_truncated?
+  end
+
+  test "configured instance overrides do not receive the Blockscout Pro key" do
+    previous_url = ENV["BLOCKSCOUT_ETHEREUM_URL"]
+    ENV["BLOCKSCOUT_ETHEREUM_URL"] = "https://explorer.example.test"
+    request = stub_request(:get, "https://explorer.example.test/api/v2/addresses/#{ADDRESS}")
+      .with { |req| !req.headers.key?("Authorization") }
+      .to_return(body: { "coin_balance" => "1" }.to_json, headers: { "Content-Type" => "application/json" })
+
+    keyed = Onchain::Chains.adapter_for(Onchain::Chains::ETHEREUM, credentials: { blockscout_api_key: "proapi_test" })
+    assert keyed.has_activity?(ADDRESS)
+    assert_requested request
+  ensure
+    ENV["BLOCKSCOUT_ETHEREUM_URL"] = previous_url
+  end
+
   test "an Etherscan key is ignored on networks the registry does not enable it for" do
     polygon = Onchain::Chains.adapter_for("polygon", credentials: { etherscan_api_key: "key" })
 

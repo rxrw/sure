@@ -94,20 +94,23 @@ Every override expects the base URL of a compatible instance, without a trailing
 slash — useful if you run your own indexer or node, or if a public endpoint rate
 limits you.
 
+### Optional Blockscout Pro key
+
+In **Settings → Providers → On-chain wallets → Advanced**, enter an API key
+from the [Blockscout developer portal](https://dev.blockscout.com/). The key
+applies per family, including when previewing the first wallet. Sure uses the
+authenticated API for network detection, balances, and transfer history on
+Ethereum, Base, Arbitrum, Optimism, Polygon, and Gnosis. Base requires a paid
+Blockscout plan. Per-chain instance overrides still take precedence.
+
+To return to the public API, select **Remove the saved Blockscout Pro key** and
+save. A blank field retains a saved key.
+
 ### Optional Etherscan key
 
-Ethereum, and only Ethereum, can be read through Etherscan instead of
-Blockscout. A key buys nothing except a higher rate limit. Add it under
-**Settings → Providers → On-chain wallets → Advanced**; it is stored encrypted,
-per family.
-
-A key only moves **transfer history** onto Etherscan. Balances and network
-detection always come from the keyless indexer, because Etherscan has no free
-endpoint that lists an address's tokens and summing transfer history would be
-wrong for a rebasing token — and wrong outright for anything older than the
-history cap. History is the paginated, rate-limited half of the work, so that is
-where a key actually helps. Leave the field empty unless you are being rate
-limited.
+A saved Etherscan key takes precedence for Ethereum transfer history.
+Balances and network detection come from Blockscout, which can list current
+token holdings directly.
 
 ## Rate limits and request cost
 

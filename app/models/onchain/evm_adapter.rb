@@ -25,9 +25,10 @@ class Onchain::EvmAdapter
 
   attr_reader :chain, :explorer_url, :etherscan_chain_id
 
-  def initialize(chain:, explorer_url:, etherscan_chain_id: nil, explorer_backend: nil, credentials: {})
+  def initialize(chain:, explorer_url:, blockscout_chain_id: nil, etherscan_chain_id: nil, explorer_backend: nil, credentials: {})
     @chain = chain.to_s
     @explorer_url = explorer_url
+    @blockscout_chain_id = blockscout_chain_id
     @etherscan_chain_id = etherscan_chain_id
     @explorer_backend = explorer_backend
     @credentials = credentials
@@ -43,8 +44,8 @@ class Onchain::EvmAdapter
     address.to_s.strip.downcase
   end
 
-  # Deliberately asks the keyless backend: its address summary reports token
-  # holdings as well as the coin balance, so a wallet holding only ERC-20 tokens
+  # The indexer's address summary reports token holdings and the coin balance,
+  # so a wallet holding only ERC-20 tokens
   # is still found, and it costs exactly one request. An explorer being down
   # must not break the linking flow, so a failure means "not detected here"
   # rather than an error the user has to interpret.
@@ -85,20 +86,16 @@ class Onchain::EvmAdapter
     ]
   end
 
-  # What an address currently holds always comes from the keyless indexer, even
-  # when a key is configured. Etherscan has no free endpoint that enumerates an
-  # address's tokens, so a keyed read would have to sum transfer history — which
-  # is wrong for a rebasing token and wrong outright once history is capped. The
-  # summary that answers this is one request either way, so there is nothing to
-  # buy here.
+  # The indexer enumerates current tokens directly. Reconstructing balances
+  # from Etherscan transfer history would miss rebases and capped history.
   def balance_backend
-    keyless_backend
+    @balance_backend ||= build_explorer(max_pages: Onchain::HistoryBudget.pages)
   end
 
   # History is where a key actually helps: it is the paginated, rate-limited
   # half of the work.
   def history_backend
-    etherscan_backend || keyless_backend
+    etherscan_backend || balance_backend
   end
 
   private
@@ -108,15 +105,15 @@ class Onchain::EvmAdapter
       Onchain::Chains.find!(chain)
     end
 
-    def keyless_backend_class
-      explorer_backend == "routescan" ? Provider::Routescan : Provider::Blockscout
-    end
+    def build_explorer(**options)
+      return Provider::Routescan.new(chain: chain, base_url: explorer_url, **options) if explorer_backend == "routescan"
 
-    def keyless_backend
-      @keyless_backend ||= keyless_backend_class.new(
+      Provider::Blockscout.new(
         chain: chain,
         base_url: explorer_url,
-        max_pages: Onchain::HistoryBudget.pages
+        chain_id: @blockscout_chain_id,
+        api_key: credentials[:blockscout_api_key],
+        **options
       )
     end
 
@@ -124,9 +121,7 @@ class Onchain::EvmAdapter
     # reads with the detection budget rather than the sync's: one short attempt,
     # no retry.
     def detection_backend
-      @detection_backend ||= keyless_backend_class.new(
-        chain: chain,
-        base_url: explorer_url,
+      @detection_backend ||= build_explorer(
         request_timeout: Onchain::DetectionBudget.timeout,
         max_retries: Onchain::DetectionBudget.retries
       )

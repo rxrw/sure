@@ -4,16 +4,18 @@
 
 在仓库的 Actions 页面查看构建进度。在 Settings → Actions → General 允许 GitHub Actions 创建 PR，确认仓库可写入自己的 GHCR 包。首次发布的包可能是私有的，可在包设置中调整访问权限，或在部署机用具备 read:packages 的账号登录 ghcr.io。构建使用 GitHub 提供的令牌，无需把部署密钥交给 CI。
 
-推送到 `main` 会触发 **Publish multi-platform Docker image**。也可在 Actions 中对 main 手动运行。两个原生 Linux runner 分别构建 amd64 和 arm64 镜像，验证首次启动、登录表单、版本标记、pg_dump 和 Sidekiq 注册。两边都成功后发布一个多架构标签 `ghcr.io/rxrw/sure:sha-<完整提交号>`。以 publish 作业摘要为准。PR 只测试。PR 和 main 推送分别使用目标分支和推送前版本的表结构与迁移记录演练升级。发布后会校验双架构清单并实际拉取镜像核对提交号。原项目的发布和 Render 部署入口在本仓库中跳过。
+推送到 `main` 或推送 `v<上游版本>+rxrw.<序号>` 标签会触发 **Publish multi-platform Docker image**。也可在 Actions 中对 main 手动运行。两个原生 Linux runner 分别构建 amd64 和 arm64 镜像，验证首次启动、登录表单、版本标记、pg_dump 和 Sidekiq 注册。PR 只测试。PR 和 main 推送分别使用目标分支和推送前版本的表结构与迁移记录演练升级。标签构建使用当前 `latest` 对应提交的数据库结构和迁移记录演练升级。发布前会校验双架构清单并实际拉取镜像核对提交号。以 publish 作业摘要为准。
 
-当提交仍是 main 分支最新版本时，验证通过后将同一份多架构镜像标记为 `main` 和 `latest`，并核对三个标签的摘要。重跑旧提交不会回退这两个标签。
+- 日常推送 `main` 会发布 `ghcr.io/rxrw/sure:sha-<完整提交号>`。提交仍是分支最新版本时，同一份镜像也会标记为 `:main`。
+- 发布时用当前分支已包含的上游发布版本作为前缀。推送 `v2026.12.15-alpha+rxrw.1` 会发布 `ghcr.io/rxrw/sure:v2026.12.15-alpha_rxrw.1` 并更新 `:latest`，因为 Docker 标签使用 `_` 对应 Git 标签中的 `+`。基于同一上游版本发布下一次改动时递增序号，切换上游版本时从 `rxrw.1` 开始。
+- 版本镜像保留已发布的摘要。重跑早于当前发布的作业时，`:latest` 继续指向较新的发布。
 
 ## 替换现有 Compose 部署
 
 适用于已有 `web`、`worker` 服务的部署。先确认当前应用版本、数据库主版本与目标版本的升级要求，尤其是[加密迁移及备份恢复](docker.md)。如果部署版本早于 PR 的目标分支，先用脱敏副本演练。保留当前 Compose 项目名、所有原有配置文件、卷、.env、SECRET_KEY_BASE 和加密密钥。不要同时升级 PostgreSQL。
 
 1. 在现有部署目录记录 `docker compose images` 和旧镜像摘要。暂停写入，使用现有备份流程保存数据库、上传文件和配置，验证可恢复。有 backup 服务的版本可用 `docker compose run --rm backup create`。
-2. 将本仓库根目录的 `compose.rxrw.yml` 放在原配置旁边。默认跟随 `ghcr.io/rxrw/sure:main`。若 .env 已固定旧版，改为 `RXRW_IMAGE=ghcr.io/rxrw/sure:main`。如需按提交部署，使用发布摘要中的 `RXRW_IMAGE=...`。若需要按内容固定版本，可改用 `ghcr.io/rxrw/sure@sha256:...`。
+2. 将本仓库根目录的 `compose.rxrw.yml` 放在原配置旁边。默认跟随 `ghcr.io/rxrw/sure:latest`。若 .env 已固定旧版，改为 `RXRW_IMAGE=ghcr.io/rxrw/sure:latest`。如需跟随开发分支，选用 `:main`。如需锁定版本，使用发布摘要中的版本标签或镜像摘要。
 3. 以下命令假设原文件为 compose.yml。若已有多个 -f 参数，保留原顺序并把覆盖文件放在最后。核对输出中的数据库和缓存镜像未变。先拉取，再停后台任务，等待 Web 完成迁移。
 
 ```bash

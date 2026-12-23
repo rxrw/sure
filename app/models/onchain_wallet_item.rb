@@ -9,10 +9,13 @@ class OnchainWalletItem < ApplicationRecord
   enum :status, { good: "good", requires_update: "requires_update" }, default: :good
 
   if encryption_ready?
-    encrypts :etherscan_api_key
+    encrypts :blockscout_api_key, :etherscan_api_key
   end
 
+  normalizes :blockscout_api_key, :etherscan_api_key, with: ->(key) { key.strip.presence }
+
   validates :name, presence: true
+  validates :blockscout_api_key, format: { with: /\A[^[:space:][:cntrl:]]+\z/ }, allow_nil: true
 
   belongs_to :family
 
@@ -24,10 +27,7 @@ class OnchainWalletItem < ApplicationRecord
   scope :ordered, -> { order(created_at: :desc) }
   scope :needs_update, -> { where(status: :requires_update) }
 
-  before_validation :strip_credentials
-
-  # Self-custody needs no credentials: every chain is readable keyless. The
-  # optional Etherscan key only raises Ethereum's rate limit.
+  # Each chain has a public data source, so explorer credentials are optional.
   def credentials_configured?
     true
   end
@@ -134,15 +134,4 @@ class OnchainWalletItem < ApplicationRecord
   def institution_display_name
     institution_name.presence || name
   end
-
-  def set_onchain_institution_defaults!
-    update!(institution_name: I18n.t("onchain.institution_name"))
-  end
-
-  private
-    def strip_credentials
-      return unless etherscan_api_key_changed? && !etherscan_api_key.nil?
-
-      self.etherscan_api_key = etherscan_api_key.to_s.strip.presence
-    end
 end
