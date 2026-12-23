@@ -26,9 +26,9 @@ class FinverseItemsController < ApplicationController
     begin_authorization(@item)
   end
 
-  # Finverse uses a top-level cross-site form POST. It does not carry Sure's
-  # SameSite=Lax session cookies. Bounce via a short-lived encrypted cookie so
-  # the subsequent GET can verify the original signed-in session and state.
+  # Finverse Link can redirect with a GET even when form_post is requested.
+  # Pass either response through a short-lived encrypted cookie so finish can
+  # validate it against the signed-in session, including after a cross-site POST.
   def callback
     state = params[:state]
     code = params[:code]
@@ -42,6 +42,7 @@ class FinverseItemsController < ApplicationController
     end
 
     response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
     redirect_to finish_finverse_items_path, status: :see_other
   end
 

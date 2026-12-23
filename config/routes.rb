@@ -277,7 +277,7 @@ Rails.application.routes.draw do
   resources :finverse_items, only: %i[show destroy] do
     collection do
       post :connect
-      post :callback
+      match :callback, via: %i[get post]
       get :finish
     end
     member do

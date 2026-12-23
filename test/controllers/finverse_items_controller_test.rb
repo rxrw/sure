@@ -9,7 +9,7 @@ class FinverseItemsControllerTest < ActionDispatch::IntegrationTest
     FinverseItem.stubs(:available?).returns(true)
   end
 
-  test "a matching authorization is exchanged once and saved under the current family" do
+  test "a matching query callback is exchanged once and saved under the current family" do
     @provider.expects(:link_url).with { |user_id:, state:, login_identity_id:|
       user_id == @user.family_id && state.length == 43 && login_identity_id.nil?
     }.returns("https://link.prod.finverse.net/onboarding")
@@ -22,8 +22,10 @@ class FinverseItemsControllerTest < ActionDispatch::IntegrationTest
       "refresh_token" => "test-refresh", "expires_in" => 3600
     )
     @provider.expects(:identity).with("test-access").returns("login_identity_id" => "finverse-id", "user_id" => @user.family_id)
-    post callback_finverse_items_url, params: { state: state, code: "valid-code" }
+    get callback_finverse_items_url, params: { state: state, code: "valid-code" }
     assert_redirected_to finish_finverse_items_url
+    assert_equal "no-store", response.headers["Cache-Control"]
+    assert_equal "no-referrer", response.headers["Referrer-Policy"]
     assert_difference -> { @user.family.finverse_items.count } do
       follow_redirect!
     end
