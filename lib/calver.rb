@@ -5,7 +5,8 @@ class Calver
 
   def initialize(version_string)
     @version_string = version_string
-    @version = Gem::Version.new(version_string)
+    # RubyGems compares the fork suffix as a prerelease, while the release tag keeps its original spelling.
+    @version = Gem::Version.new(version_string.sub(/[_+](?=rxrw\.[0-9a-f]+\z)/, "-"))
   end
 
   def > (other)

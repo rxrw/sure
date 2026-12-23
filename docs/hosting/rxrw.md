@@ -4,10 +4,10 @@
 
 在仓库的 Actions 页面查看构建进度。在 Settings → Actions → General 允许 GitHub Actions 创建 PR，确认仓库可写入自己的 GHCR 包。首次发布的包可能是私有的，可在包设置中调整访问权限，或在部署机用具备 read:packages 的账号登录 ghcr.io。构建使用 GitHub 提供的令牌，无需把部署密钥交给 CI。
 
-推送到 `main` 或推送 `v<上游版本>+rxrw.<序号>` 标签会触发 **Publish multi-platform Docker image**。也可在 Actions 中对 main 手动运行。两个原生 Linux runner 分别构建 amd64 和 arm64 镜像，验证首次启动、登录表单、版本标记、pg_dump 和 Sidekiq 注册。PR 只测试。PR 和 main 推送分别使用目标分支和推送前版本的表结构与迁移记录演练升级。标签构建使用当前 `latest` 对应提交的数据库结构和迁移记录演练升级。发布前会校验双架构清单并实际拉取镜像核对提交号。以 publish 作业摘要为准。
+推送到 `main` 或推送 `v<上游版本>_rxrw.<序号>` 标签会触发 **Publish multi-platform Docker image**。也可在 Actions 中对 main 手动运行。两个原生 Linux runner 分别构建 amd64 和 arm64 镜像，验证首次启动、登录表单、版本标记、pg_dump 和 Sidekiq 注册。PR 只测试。PR 和 main 推送分别使用目标分支和推送前版本的表结构与迁移记录演练升级。标签构建使用当前 `latest` 对应提交的数据库结构和迁移记录演练升级。发布前会校验双架构清单并实际拉取镜像核对提交号。以 publish 作业摘要为准。
 
 - 日常推送 `main` 会发布 `ghcr.io/rxrw/sure:sha-<完整提交号>`。提交仍是分支最新版本时，同一份镜像也会标记为 `:main`。
-- 发布时用当前分支已包含的上游发布版本作为前缀。推送 `v2026.12.15-alpha+rxrw.1` 会发布 `ghcr.io/rxrw/sure:v2026.12.15-alpha_rxrw.1` 并更新 `:latest`，因为 Docker 标签使用 `_` 对应 Git 标签中的 `+`。基于同一上游版本发布下一次改动时递增序号，切换上游版本时从 `rxrw.1` 开始。
+- 发布时用当前分支已包含的上游发布版本作为前缀。推送 `v2026.12.15-alpha_rxrw.1` 会发布同版本的 `ghcr.io/rxrw/sure:v2026.12.15-alpha_rxrw.1` 并更新 `:latest`。基于同一上游版本发布下一次改动时递增序号，切换上游版本时从 `rxrw.1` 开始。
 - 版本镜像保留已发布的摘要。重跑早于当前发布的作业时，`:latest` 继续指向较新的发布。
 
 ## 替换现有 Compose 部署

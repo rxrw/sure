@@ -27,6 +27,16 @@ class CalverTest < ActiveSupport::TestCase
     end
   end
 
+  test "compares fork versions while preserving the published tag" do
+    version = Calver.from_release_tag("v2026.12.22-alpha_rxrw.1")
+
+    assert_equal "2026.12.22-alpha_rxrw.1", version.to_s
+    assert_equal "v2026.12.22-alpha_rxrw.1", version.to_release_tag
+    assert_equal version, Calver.new("2026.12.22-alpha+rxrw.1")
+    assert Calver.new("2026.12.22-alpha_rxrw.2") > version
+    assert Calver.new("2026.12.22_rxrw.88b9231d5870").prerelease?
+  end
+
   test "accepts development fallback without a packaged release" do
     version = Calver.new("0.0.0-dev")
 

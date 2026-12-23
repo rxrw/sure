@@ -2,7 +2,7 @@ name: Publish multi-platform Docker image
 on:
   push:
     branches: [main]
-    tags: ['v*\+rxrw.*']
+    tags: ['v*_rxrw.*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -45,11 +45,11 @@ jobs:
         id: metadata
         run: |
           commit=$(git rev-parse HEAD)
-          version="$(git show -s --format=%cs | tr - .)-rxrw.${commit:0:12}"
+          version="$(git show -s --format=%cs | tr - .)_rxrw.${commit:0:12}"
           release_run=0
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?\+rxrw\.[1-9][0-9]*$ || ${#GITHUB_REF_NAME} -gt 128 ]]; then
-              echo "::error::Expected a tag like v2026.12.15-alpha+rxrw.1"
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?_rxrw\.[1-9][0-9]*$ || ${#GITHUB_REF_NAME} -gt 128 ]]; then
+              echo "::error::Expected a tag like v2026.12.15-alpha_rxrw.1"
               exit 1
             fi
             git merge-base --is-ancestor "$commit" origin/main
@@ -200,7 +200,7 @@ jobs:
               | select(length == 1) | .[0] | select(test("^[0-9]+$"))'
           }
 
-          version_tag="$IMAGE:${GITHUB_REF_NAME/+/_}"
+          version_tag="$IMAGE:$GITHUB_REF_NAME"
           error_log="$RUNNER_TEMP/registry-error.log"
           if published=$(docker buildx imagetools inspect "$version_tag" --format '{{json .Image}}' 2>"$error_log"); then
             jq -e --arg commit "$COMMIT_SHA" --arg version "${GITHUB_REF_NAME#v}" '
