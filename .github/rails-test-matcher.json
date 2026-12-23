@@ -1,0 +1,15 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "rails-test",
+      "pattern": [
+        {
+          "regexp": "^bin/rails test ((test/[a-zA-Z0-9_./-]+_test\\.rb):([0-9]+))$",
+          "message": 1,
+          "file": 2,
+          "line": 3
+        }
+      ]
+    }
+  ]
+}
