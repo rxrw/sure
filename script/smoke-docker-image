@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export RXRW_IMAGE=${1:?usage: script/smoke-docker-image IMAGE COMMIT [OLD_DB_DIRECTORY]}
+commit=${2:?missing commit}
+docker image inspect "$RXRW_IMAGE" >/dev/null
+export SECRET_KEY_BASE POSTGRES_PASSWORD OPENAI_ACCESS_TOKEN=""
+SECRET_KEY_BASE=$(openssl rand -hex 64)
+POSTGRES_PASSWORD=$(openssl rand -hex 32)
+export PORT=127.0.0.1:0
+project="sure-smoke-$(openssl rand -hex 8)"
+compose=(docker compose --env-file /dev/null -p "$project" -f compose.example.yml -f compose.rxrw.yml)
+# shellcheck disable=SC2329
+cleanup() {
+  "${compose[@]}" down -v --timeout 5
+}
+trap cleanup EXIT
+if [[ -n ${3:-} ]]; then
+  # Rails marks older migration IDs as applied during schema loading. Supply
+  # the previous migration directory so newly adopted older IDs still run.
+  base=$(realpath "$3")
+  [[ -f $base/schema.rb && -d $base/migrate ]]
+  "${compose[@]}" up -d --wait db redis
+  "${compose[@]}" run --rm --no-deps -T \
+    -v "$base/schema.rb:/rails/db/schema.rb:ro" -v "$base/migrate:/rails/db/migrate:ro" \
+    web bin/rails db:schema:load
+  "${compose[@]}" exec -T db sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' <<'SQL'
+CREATE TABLE smoke_marker AS SELECT 42 AS value;
+SQL
+fi
+"${compose[@]}" up -d --pull missing web
+url=http://$("${compose[@]}" port web 3000)
+curl -fsS --retry 60 --retry-delay 2 --retry-all-errors --max-time 5 "$url/up" -o /dev/null
+curl -fsS "$url/sessions/new" | grep '<form' >/dev/null
+"${compose[@]}" exec -T web grep -Fx "SURE_COMMIT=$commit" storage/.sure-runtime
+if [[ -n ${3:-} ]]; then
+  "${compose[@]}" exec -T web bin/rails db:abort_if_pending_migrations
+  "${compose[@]}" exec -T db sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT value FROM smoke_marker"' | grep -Fx 42
+fi
+"${compose[@]}" exec -T web sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h db -U "$POSTGRES_USER" --schema-only "$POSTGRES_DB" >/dev/null'
+"${compose[@]}" up -d --no-deps worker
+for _ in {1..30}; do
+  if [[ $("${compose[@]}" exec -T redis redis-cli -n 1 SCARD processes) -gt 0 ]]; then
+    echo "Web, database dump and Sidekiq passed for $RXRW_IMAGE"
+    exit 0
+  fi
+  sleep 2
+done
+echo "Sidekiq did not register" >&2
+exit 1

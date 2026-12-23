@@ -195,6 +195,7 @@ jobs:
           fi
           echo "${#files[@]} test files in shard $((SHARD + 1))/${SHARDS}"
           # Running test files directly skips test:prepare (Tailwind build).
+          echo "::add-matcher::.github/rails-test-matcher.json"
           bin/rails test:prepare
           bin/rails test "${files[@]}"
 
@@ -384,6 +385,7 @@ jobs:
           printf '%s\n' "${files[@]}"
           # Unlike test:system, running test files directly skips test:prepare,
           # which builds the Tailwind CSS the pages need.
+          echo "::add-matcher::.github/rails-test-matcher.json"
           bin/rails test:prepare
           DISABLE_PARALLELIZATION=true bin/rails test "${files[@]}"
 

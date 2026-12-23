@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Read-only comparison. Never check out or execute code from an upstream PR.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=we-promise/sure
+remote="https://github.com/$repo.git"
+
+trial_merge() {
+  local result
+  git merge-tree --write-tree HEAD "$1" >/dev/null && { echo clean; return; }
+  result=$?
+  if [[ $result != 1 ]]; then return "$result"; fi
+  echo conflict
+}
+
+git fetch -q --no-tags "$remote" refs/heads/main
+upstream=$(git rev-parse FETCH_HEAD)
+git merge-base HEAD "$upstream" >/dev/null
+ahead=$(git rev-list --count "HEAD..$upstream")
+main_merge=$(trial_merge "$upstream")
+echo "Upstream main at $upstream has $ahead new commits. Trial merge: $main_merge."
+if [[ -n ${GITHUB_OUTPUT:-} ]]; then
+  echo "ahead=$ahead" >> "$GITHUB_OUTPUT"
+fi
+
+printf '\n| PR | Feature | Adopted | Head | Review |\n|---|---|---|---|---|\n'
+while IFS=$'\t' read -r number pinned feature; do
+  [[ $number =~ ^[0-9]+$ && $pinned =~ ^[a-f0-9]{40}$ && -n $feature ]]
+  git merge-base --is-ancestor "$pinned" HEAD
+  metadata=$(gh api "repos/$repo/pulls/$number" --jq '[.head.sha, .state, (.merged_at // "-")] | @tsv')
+  IFS=$'\t' read -r sha state merged <<< "$metadata"
+  [[ $sha =~ ^[a-f0-9]{40}$ ]]
+  status=unchanged
+  if [[ $merged != "-" ]]; then
+    status="merged upstream, reconcile via main"
+  elif [[ $state == closed ]]; then
+    status="closed, review local support"
+  elif [[ $sha != "$pinned" ]]; then
+    git fetch -q --no-tags "$remote" "refs/pull/$number/head"
+    [[ $(git rev-parse FETCH_HEAD) == "$sha" ]]
+    kind=updated
+    if ! git merge-base --is-ancestor "$pinned" "$sha"; then kind=rewritten; fi
+    status="$kind, trial merge $(trial_merge "$sha")"
+  fi
+  printf '| [#%s](https://github.com/%s/pull/%s) | %s | %s | %s | %s |\n' \
+    "$number" "$repo" "$number" "$feature" "${pinned:0:10}" "${sha:0:10}" "$status"
+  if [[ $status != unchanged && ${GITHUB_ACTIONS:-} == true ]]; then
+    echo "::warning::Review $repo#$number ($status)" >&2
+  fi
+done < .github/upstream-prs.tsv

@@ -48,6 +48,7 @@ permissions:
 
 jobs:
   prepare:
+    if: github.repository != 'rxrw/sure'
     name: Resolve canonical release
     runs-on: ubuntu-latest
     permissions:
