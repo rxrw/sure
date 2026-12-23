@@ -9,11 +9,16 @@ class FinverseAccount < ProviderAccount
 
   def self.supported?(record)
     record.dig("account_type", "type") == "DEPOSIT" &&
-      !record.values_at("is_parent", "is_closed", "is_excluded").include?(true)
+      !record.values_at("is_parent", "is_closed", "is_excluded").include?(true) &&
+      snapshot_currency(record) != "XXX"
+  end
+
+  def self.snapshot_currency(record)
+    record["account_currency"].presence || record.dig("ledger_balance", "currency") || record.dig("balance", "currency")
   end
 
   def update_snapshot!(record)
-    code = record["account_currency"].presence || record.dig("ledger_balance", "currency") || record.dig("balance", "currency")
+    code = self.class.snapshot_currency(record)
     unless code.is_a?(String) && Money::Currency.new(code).iso_code == code && account_id.present?
       raise AccountDataError, "Finverse returned an invalid deposit account"
     end

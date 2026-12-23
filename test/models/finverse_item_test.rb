@@ -22,7 +22,11 @@ class FinverseItemTest < ActiveSupport::TestCase
     )
     provider.expects(:accounts).with("identity-token").twice.returns(
       "institution" => { "institution_name" => "Test Bank" },
-      "accounts" => [ deposit, deposit.merge("account_id" => "card", "account_type" => { "type" => "CARD" }) ]
+      "accounts" => [
+        deposit,
+        deposit.merge("account_id" => "card", "account_type" => { "type" => "CARD" }),
+        deposit.merge("account_id" => "no-fixed-currency", "account_currency" => "XXX")
+      ]
     )
 
     assert_nothing_raised { item.perform_sync(item.syncs.create!) }
