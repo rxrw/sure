@@ -139,6 +139,7 @@ Rails.application.routes.draw do
   # Self-custody / on-chain wallets
   resources :onchain_wallet_items, only: [ :update, :destroy ] do
     collection do
+      patch :configure_blockscout
       get :new_wallet
       post :preview_wallet
       post :link_wallet

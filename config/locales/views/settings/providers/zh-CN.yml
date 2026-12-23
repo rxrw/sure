@@ -232,10 +232,15 @@ zh-CN:
         sync_start_date_label: 忽略此日期之前的转账
         sync_start_date_hint: 此日期之前的转账将被忽略。留空以导入区块链浏览器报告的所有内容。
         advanced: 高级设置
+        blockscout_api_key_label: Blockscout Pro API 密钥（可选）
+        blockscout_api_key_placeholder: 粘贴 Blockscout Pro API 密钥
+        blockscout_hint: 一把密钥适用于多个受支持的网络。Base 需要 Blockscout 付费套餐。
+        keep_blockscout_api_key: 留空以保留现有密钥
+        remove_blockscout_api_key: 移除已保存的 Blockscout Pro 密钥
         etherscan_api_key_label: Etherscan API 密钥（可选）
         etherscan_api_key_placeholder: 粘贴 Etherscan API 密钥
         keep_etherscan_api_key: 留空以保留现有密钥
-        etherscan_hint: 以太坊数据读取无需密钥即可使用。添加 Etherscan 密钥仅可提高以太坊的请求频率限制。
+        etherscan_hint: 保存密钥后，使用 Etherscan 读取以太坊的转账历史。
         save: 保存
       monobank_panel:
         step_1_html: 前往 %{link}，使用 Monobank 应用程序扫码登录并生成个人令牌。

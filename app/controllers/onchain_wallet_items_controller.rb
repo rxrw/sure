@@ -11,11 +11,21 @@ class OnchainWalletItemsController < ApplicationController
   before_action :set_wallet, only: %i[review_tokens update_tokens disconnect_wallet]
 
   def update
-    if @onchain_wallet_item.update(onchain_wallet_item_params)
-      render_provider_panel("onchain_wallet", notice: t(".success"))
-    else
-      render_provider_panel("onchain_wallet", alert: @onchain_wallet_item.errors.full_messages.join(", "))
+    @onchain_wallet_item.update(onchain_wallet_item_params)
+    render_settings_result(@onchain_wallet_item)
+  end
+
+  def configure_blockscout
+    settings = onchain_wallet_item_params.slice(:blockscout_api_key)
+    if settings[:blockscout_api_key].present?
+      item = Current.family.with_lock do
+        connection = Current.family.onchain_wallet_item || Current.family.build_onchain_wallet_item
+        connection.update(settings)
+        connection
+      end
     end
+
+    render_settings_result(item)
   end
 
   def destroy
@@ -96,9 +106,7 @@ class OnchainWalletItemsController < ApplicationController
     snapshot = fetch_snapshot(@chain, @address)
     return render_new_wallet(@provider_error) if snapshot.nil?
 
-    # The connection is created only now. Reading the address needs none, so a
-    # failed read must not leave an empty one behind — the same reason previewing
-    # uses an unsaved one.
+    # Without a saved connection, create one after the address is read successfully.
     result = OnchainWalletItem::WalletLinker
       .new(Current.family.onchain_wallet_item!, chain: @chain, address: @address)
       .link(snapshot: snapshot, selected_keys: params[:assets])
@@ -203,10 +211,22 @@ class OnchainWalletItemsController < ApplicationController
 
 
     def onchain_wallet_item_params
-      permitted = params.require(:onchain_wallet_item).permit(:sync_start_date, :etherscan_api_key)
-      # Blank means "leave the stored key alone", not "clear it".
+      permitted = params.require(:onchain_wallet_item).permit(
+        :sync_start_date, :etherscan_api_key, :blockscout_api_key, :remove_blockscout_api_key
+      )
+
       permitted.delete(:etherscan_api_key) if permitted[:etherscan_api_key].blank?
+      permitted.delete(:blockscout_api_key) if permitted[:blockscout_api_key].blank?
+      permitted[:blockscout_api_key] = nil if permitted.delete(:remove_blockscout_api_key) == "1"
       permitted
+    end
+
+    def render_settings_result(item)
+      if item&.errors&.any?
+        render_provider_panel("onchain_wallet", alert: item.errors.full_messages.join(", "))
+      else
+        render_provider_panel("onchain_wallet", notice: t("onchain_wallet_items.update.success"))
+      end
     end
 
     # Reading an address needs no saved connection, so previewing one never

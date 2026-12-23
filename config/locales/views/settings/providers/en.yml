@@ -194,15 +194,20 @@ en:
       onchain_wallet_panel:
         add_wallet: Add wallet
         advanced: Advanced
+        blockscout_api_key_label: Blockscout Pro API key (optional)
+        blockscout_api_key_placeholder: Paste a Blockscout Pro API key
+        blockscout_hint: Use one key for supported networks. Base requires a paid Blockscout plan.
         disconnect_all: Disconnect all wallets
         disconnect_all_confirm: This removes every tracked address and its accounts. Continue?
         etherscan_api_key_label: Etherscan API key (optional)
         etherscan_api_key_placeholder: Paste an Etherscan API key
-        etherscan_hint: Ethereum reads work without a key. Adding an Etherscan key only raises the rate limit for Ethereum.
+        etherscan_hint: Use Etherscan for Ethereum transfer history when a key is saved.
+        keep_blockscout_api_key: Leave blank to keep the existing key
         keep_etherscan_api_key: Leave blank to keep the existing key
         manage_wallets: Manage wallets
         keyless_body: Sure only ever reads public chain data. No keys, seed phrases or signatures are involved, and nothing can be spent.
         keyless_title: Read-only, no keys required
+        remove_blockscout_api_key: Remove the saved Blockscout Pro key
         save: Save
         sync_start_date_hint: Transfers before this date are ignored. Leave blank to import everything the explorer reports.
         sync_start_date_label: Ignore transfers before
