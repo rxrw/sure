@@ -158,6 +158,7 @@ class Provider::ConnectionDeclarationTest < ActiveSupport::TestCase
     "coinspot"       => ->(i) { i.ordered.with_attached_logo.includes(:coinspot_accounts, :accounts) },
     "coinstats"      => ->(i) { i.ordered.with_attached_logo.includes(:coinstats_accounts, :accounts) },
     "enable_banking" => ->(i) { i.ordered.with_attached_logo },
+    "finverse"       => ->(i) { i.ordered.includes(:accounts) },
     "fio"            => ->(i) { i.active.ordered.with_attached_logo.includes(:fio_accounts) },
     "ibkr"           => ->(i) { i.ordered.with_attached_logo.includes(:ibkr_accounts) },
     "indexa_capital" => ->(i) { i.ordered.with_attached_logo.includes(:indexa_capital_accounts) },

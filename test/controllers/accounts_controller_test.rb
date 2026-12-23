@@ -33,6 +33,19 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "linked Finverse accounts appear on the accounts page" do
+    item = @user.family.finverse_items.create!(login_identity_id: "finverse-test", name: "Hong Kong bank",
+      access_token: "test-token", refresh_token: "test-refresh", token_expires_at: 1.hour.from_now)
+    finverse_account = item.finverse_accounts.create!(account_id: "deposit", name: "Checking", currency: @account.currency)
+    finverse_account.create_account_provider!(account: @account)
+
+    get accounts_url
+    assert_response :success
+    assert_select "##{dom_id(item)}" do
+      assert_select "a[href=?]", account_path(@account), text: @account.name
+    end
+  end
+
   # `ordered` lists the newest connection first; /accounts shows Trading 212 and
   # Sharesight connections oldest first.
   test "index lists Trading 212 connections oldest first" do
@@ -52,7 +65,7 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
   # lists the page has always checked.
   test "the index is empty only when no account or connection is listed" do
     controller = AccountsController.new
-    lists = %i[@manual_accounts @financekit_accounts @plaid_items @simplefin_items @lunchflow_items
+    lists = %i[@manual_accounts @financekit_accounts @plaid_items @finverse_items @simplefin_items @lunchflow_items
                @truelayer_items @redbark_items @akahu_items @up_items @monobank_items @fio_items
                @enable_banking_items @coinstats_items @coinbase_items @mercury_items @brex_items
                @ibkr_items @snaptrade_items @indexa_capital_items @sophtron_items @binance_items

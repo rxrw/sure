@@ -7,7 +7,10 @@ class Provider::FinverseAdapter < Provider::Base
   Provider::Factory.register("FinverseAccount", self)
   declares_connection key: "finverse", name: "Finverse", panel: true,
                       metadata: { region: "HK", kinds: %w[Bank], maturity: :alpha, domain: "finverse.com", logo_text: "FV" },
-                      lists: { accounts_index: nil, settings_page: ->(items) { items.ordered.select(:id, :name, :status) } }
+                      lists: {
+                        accounts_index: ->(items) { items.ordered.includes(:accounts) },
+                        settings_page: ->(items) { items.ordered.select(:id, :name, :status) }
+                      }
 
   def self.supported_account_types
     %w[Depository]

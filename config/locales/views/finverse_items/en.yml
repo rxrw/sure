@@ -3,6 +3,7 @@ en:
     connect: Connect a Hong Kong bank
     setup_description: Connect Hong Kong deposit accounts to sync posted transactions and balances. Finverse may charge for live connections.
     bank_sync: Bank sync
+    manage: Manage connected accounts
     not_configured: Finverse requires a self-hosted instance with Active Record encryption and Finverse credentials configured.
     authorization_failed: Finverse authorization did not complete. Start a new authorization from Bank sync.
     authorized: Bank authorized. Sure is fetching its deposit accounts.

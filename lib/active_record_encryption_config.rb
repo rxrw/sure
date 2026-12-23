@@ -77,7 +77,7 @@ module ActiveRecordEncryptionConfig
   # older, narrower version back into "not complete" until they re-run the
   # task - otherwise the legacy-plaintext fallback would get disabled for
   # models the install's last backfill never actually covered.
-  CURRENT_BACKFILL_VERSION = 14
+  CURRENT_BACKFILL_VERSION = 15
 
   # Single source of truth for which models/fields security:backfill_encryption
   # covers, keyed by the same symbol the task's `results` hash uses. Model
@@ -111,6 +111,7 @@ module ActiveRecordEncryptionConfig
     lunchflow_items: [ "LunchflowItem", %i[api_key raw_payload raw_institution_payload] ],
     enable_banking_items: [ "EnableBankingItem", %i[client_certificate session_id raw_payload raw_institution_payload last_psu_ip] ],
     truelayer_items: [ "TruelayerItem", %i[client_secret access_token refresh_token raw_payload raw_institution_payload] ],
+    finverse_items: [ "FinverseItem", %i[access_token refresh_token] ],
     fio_items: [ "FioItem", %i[token raw_payload raw_institution_payload] ],
     akahu_items: [ "AkahuItem", %i[app_token user_token raw_payload raw_institution_payload] ],
     binance_items: [ "BinanceItem", %i[api_key api_secret raw_payload] ],

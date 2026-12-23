@@ -1,0 +1,20 @@
+<%# locals: (finverse_item:, visible_accounts:) %>
+
+<%= render DS::Disclosure.new(variant: :card, open: true, id: dom_id(finverse_item)) do |disclosure| %>
+  <% disclosure.with_summary_content do %>
+    <div class="flex items-center gap-2">
+      <%= icon "chevron-right", class: "group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-150" %>
+      <%= render ProviderLogo.new(provider_key: :finverse) %>
+      <span class="text-sm font-medium text-primary"><%= finverse_item.institution_display_name %></span>
+    </div>
+  <% end %>
+
+  <div class="space-y-4 mt-4">
+    <% if Current.user.admin? %>
+      <%= render DS::Link.new(text: t("finverse_items.manage"), href: finverse_item_path(finverse_item)) %>
+    <% end %>
+    <% if visible_accounts.any? %>
+      <%= render "accounts/index/account_groups", accounts: visible_accounts %>
+    <% end %>
+  </div>
+<% end %>

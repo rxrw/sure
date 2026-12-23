@@ -3,6 +3,7 @@ zh-CN:
     connect: 连接香港银行
     setup_description: 连接香港存款账户，同步已入账流水和余额。Finverse 可能对真实连接收费。
     bank_sync: 银行同步
+    manage: 管理银行账户
     not_configured: 请先在自托管 Sure 配置 Finverse 凭据和数据库加密。
     authorization_failed: Finverse 授权未完成，请从银行同步重新发起授权。
     authorized: 银行已授权，Sure 正在读取存款账户。
