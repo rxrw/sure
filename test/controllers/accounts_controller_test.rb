@@ -3912,21 +3912,22 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame##{dom_id(@account)}" do
       assert_select "a", text: /完成设置/
       assert_select "[role='menu'] button[role='menuitem']", text: /从侧栏隐藏/
-      assert_select "[aria-label='侧栏已隐藏']", count: 0
+      assert_select "[data-testid='sidebar-hidden']", count: 0
     end
 
     2.times do
       patch toggle_sidebar_hidden_account_url(@account), params: { visibility: "hidden" }, as: :turbo_stream
       assert_response :success
       assert_turbo_stream action: "replace", target: control do
-        assert_select "[role='img'][aria-label='侧栏已隐藏'] svg"
+        assert_select "svg[data-testid='sidebar-hidden']"
+        assert_select "[role='tooltip']", text: /侧栏已隐藏/
         assert_select "[role='menu'] button", text: /恢复显示/
       end
       assert_includes @user.reload.sidebar_hidden_account_ids, @account.id
     end
 
     get accounts_url
-    assert_select "##{control} [role='img'][aria-label='侧栏已隐藏'] svg"
+    assert_select "##{control} svg[data-testid='sidebar-hidden']"
     patch toggle_sidebar_hidden_account_url(@account), params: { visibility: "shown" }, as: :turbo_stream
     assert_not_includes @user.reload.sidebar_hidden_account_ids, @account.id
     assert @account.reload.draft?

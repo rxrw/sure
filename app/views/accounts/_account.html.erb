@@ -1,7 +1,6 @@
 <%# locals: (account:, return_to: nil) %>
 
 <% is_default = Current.user&.default_account_id == account.id %>
-
 <% sidebar_hidden = account.status.in?(Account::VISIBLE_STATUSES) && Current.user&.sidebar_hidden_account_ids&.include?(account.id.to_s) %>
 
 <%= turbo_frame_tag dom_id(account) do %>
@@ -28,9 +27,10 @@
             <%= link_to account.name, account, class: [(account.active? ? "text-primary" : "text-subdued"), "text-sm font-medium hover:underline"], data: { turbo_frame: "_top", clickable_row_target: "link" } %>
 
             <% if sidebar_hidden %>
-              <span class="inline-flex" role="img" aria-label="<%= t(".sidebar_hidden") %>" title="<%= t(".sidebar_hidden") %>" data-row-click-ignore>
-                <%= icon("panel-left-close", size: :sm) %>
-              </span>
+              <%= render DS::Tooltip.new(
+                    text: t("accounts.account.sidebar_hidden"),
+                    trigger_content: icon("panel-left-close", class: "w-3.5 h-3.5 text-secondary", data: { testid: "sidebar-hidden" })
+                  ) %>
             <% end %>
 
             <% if account.exclude_from_reports? %>

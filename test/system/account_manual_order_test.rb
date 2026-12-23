@@ -226,7 +226,7 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     account = accounts(:depository)
     visit accounts_path
     control = "turbo-frame#account_#{account.id}"
-    marker = "#{control} [role='img'][aria-label='#{I18n.t("accounts.account.sidebar_hidden")}']"
+    marker = "#{control} [data-testid='sidebar-hidden']"
     page.execute_script("document.body.dataset.visibilityTest = 'present'")
 
     within(control) do
