@@ -4,7 +4,7 @@ class FinverseItemTest < ActiveSupport::TestCase
   test "the provider sync discovers deposits and only fetches transactions after linking" do
     account = accounts(:depository)
     account.entries.where(entryable_type: "Transaction").delete_all
-    item = account.family.finverse_items.create!(login_identity_id: "identity", name: "Finverse",
+    item = account.family.finverse_items.create!(login_identity_id: "identity", name: "Finverse", status: :requires_update,
       access_token: "identity-token", refresh_token: "refresh", token_expires_at: 1.hour.from_now)
     deposit = {
       "account_id" => "deposit", "account_type" => { "type" => "DEPOSIT" },
@@ -14,8 +14,10 @@ class FinverseItemTest < ActiveSupport::TestCase
     provider = mock
     item.stubs(:provider).returns(provider)
     FinverseItem.stubs(:available?).returns(true)
+    granted_at = 1.hour.ago.iso8601
     provider.expects(:identity).with("identity-token").twice.returns(
       "login_identity_id" => "identity", "institution_id" => "bank", "status" => "DATA_RETRIEVAL_COMPLETE",
+      "permissions_grant_date" => granted_at, "permissions_expiry_date" => granted_at,
       "last_success" => Time.current.iso8601, "product_status" => { "online_transactions" => { "status" => "SUCCESS" } }
     )
     provider.expects(:accounts).with("identity-token").twice.returns(
@@ -26,6 +28,7 @@ class FinverseItemTest < ActiveSupport::TestCase
     assert_nothing_raised { item.perform_sync(item.syncs.create!) }
     assert_equal [ "deposit" ], item.finverse_accounts.pluck(:account_id)
     assert_equal "Test Bank", item.reload.name
+    assert item.good?
     assert item.pending_account_setup?
     assert_empty item.accounts
 
@@ -42,5 +45,22 @@ class FinverseItemTest < ActiveSupport::TestCase
     assert_equal BigDecimal("300.12"), account.reload.balance
     assert_equal account, sync.children.sole.syncable
     assert_not item.reload.pending_account_setup?
+  end
+
+  test "a distinct past consent expiry still blocks account requests" do
+    item = families(:empty).finverse_items.create!(login_identity_id: "expired", name: "Finverse",
+      access_token: "identity-token", refresh_token: "refresh", token_expires_at: 1.hour.from_now)
+    FinverseItem.stubs(:available?).returns(true)
+    provider = mock
+    item.stubs(:provider).returns(provider)
+    provider.expects(:identity).with("identity-token").returns(
+      "login_identity_id" => "expired", "status" => "DATA_AVAILABLE",
+      "permissions_grant_date" => 2.hours.ago.iso8601, "permissions_expiry_date" => 1.hour.ago.iso8601,
+      "last_success" => 30.minutes.ago.iso8601
+    )
+    provider.expects(:accounts).never
+
+    assert_raises(Provider::Finverse::ReauthorizationRequired) { item.import_latest_finverse_data }
+    assert item.reload.requires_update?
   end
 end

@@ -98,8 +98,7 @@ class FinverseItem < ProviderItem
     if identity["login_identity_id"] != login_identity_id
       raise Provider::Finverse::ApiError, "Finverse returned a different bank connection"
     end
-    if identity["status"].in?(%w[UNLINKED UNLINK_SUCCEEDED]) ||
-       (identity["permissions_expiry_date"].present? && Time.iso8601(identity["permissions_expiry_date"]) <= Time.current)
+    if consent_expired?(identity)
       raise Provider::Finverse::ReauthorizationRequired, "Finverse consent has expired"
     end
 
@@ -114,7 +113,7 @@ class FinverseItem < ProviderItem
     @snapshots = result.fetch("accounts", []).select { |record| FinverseAccount.supported?(record) }.index_by { |record| record.fetch("account_id") }
     bank = result.dig("institution", "institution_name").presence
     FinverseItem.transaction do
-      update!(institution_id: identity["institution_id"], name: bank || name)
+      update!(institution_id: identity["institution_id"], name: bank || name, status: :good)
       @snapshots.each_value do |record|
         finverse_accounts.find_or_initialize_by(account_id: record.fetch("account_id")).update_snapshot!(record)
       end
@@ -167,4 +166,15 @@ class FinverseItem < ProviderItem
       destroy!
     end
   end
+
+  private
+    def consent_expired?(identity)
+      return true if identity["status"].in?(%w[UNLINKED UNLINK_SUCCEEDED])
+
+      expiry = identity["permissions_expiry_date"]
+      # Finverse can return the grant timestamp when it has no distinct expiry.
+      return false if expiry.blank? || expiry == identity["permissions_grant_date"]
+
+      Time.iso8601(expiry) <= Time.current
+    end
 end
