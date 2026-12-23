@@ -48,23 +48,6 @@
 <a class="text-primary text-sm font-medium hover:underline" data-turbo-frame="_top" data-clickable-row-target="link" href="/accounts/UUID">Lunch Flow Everyday</a>
 </div>
 <p class="text-sm text-secondary truncate">Cash</p>
-<div id="sidebar_visibility_account_UUID" class="flex flex-wrap items-center gap-x-2" aria-live="polite">
-<form class="button_to" method="post" action="/accounts/UUID/toggle_sidebar_hidden">
-<input type="hidden" name="_method" value="patch" />
-<button title="Only hides it from your sidebar; totals don&#39;t change" class="font-medium whitespace-nowrap focus-ring disabled:cursor-not-allowed aria-disabled:cursor-not-allowed aria-disabled:opacity-50 inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-primary bg-transparent hover:bg-container-inset-hover" type="submit">
-<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 w-4 h-4 text-secondary">
-<rect width="18" height="18" x="3" y="3" rx="2">
-</rect>
-<path d="M9 3v18">
-</path>
-<path d="m16 15-3-3 3-3">
-</path>
-</svg>
-<span class="min-w-0 truncate">Hide from sidebar</span>
-</button>
-<input type="hidden" name="visibility" value="hidden" />
-</form>
-</div>
 </div>
 </div>
 <div class="flex items-center gap-4">
@@ -148,6 +131,25 @@
 <span class="flex flex-col items-start text-left min-w-0">
 <span class="text-sm text-primary">Exclude from all reports</span>
 <span class="text-xs text-secondary">Still counts in net worth, not in reports or budgets</span>
+</span>
+</button>
+</form>
+</div>
+<div class="px-1" role="none">
+<form class="button_to" method="post" action="/accounts/UUID/toggle_sidebar_hidden?visibility=hidden">
+<input type="hidden" name="_method" value="patch" />
+<button class="flex items-center gap-2 p-2 rounded-md w-full focus-ring hover:bg-container-hover" data-turbo-frame="_top" role="menuitem" tabindex="-1" type="submit">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 w-5 h-5 text-secondary">
+<rect width="18" height="18" x="3" y="3" rx="2">
+</rect>
+<path d="M9 3v18">
+</path>
+<path d="m16 15-3-3 3-3">
+</path>
+</svg>
+<span class="flex flex-col items-start text-left min-w-0">
+<span class="text-sm text-primary">Hide from sidebar</span>
+<span class="text-xs text-secondary">Only hides it from your sidebar; totals don&#39;t change</span>
 </span>
 </button>
 </form>

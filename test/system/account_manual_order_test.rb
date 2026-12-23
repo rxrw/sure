@@ -225,11 +225,17 @@ class AccountManualOrderTest < ApplicationSystemTestCase
   test "account rows update visibility in place without resetting the accounts page" do
     account = accounts(:depository)
     visit accounts_path
-    control = "#sidebar_visibility_account_#{account.id}"
+    control = "turbo-frame#account_#{account.id}"
+    marker = "#{control} [role='img'][aria-label='#{I18n.t("accounts.account.sidebar_hidden")}']"
     page.execute_script("document.body.dataset.visibilityTest = 'present'")
 
-    within(control) { click_button I18n.t("accounts.account.hide_from_sidebar") }
-    assert_selector control, text: I18n.t("accounts.account.sidebar_hidden")
+    within(control) do
+      assert_no_text I18n.t("accounts.account.hide_from_sidebar")
+      find("button[aria-haspopup='menu']").click
+      click_button I18n.t("accounts.account.hide_from_sidebar")
+    end
+    assert_selector marker
+    assert_no_text I18n.t("accounts.account.sidebar_hidden")
     assert_selector "body[data-visibility-test='present']"
     visit account_path(accounts(:connected))
     row = "[data-sortable-list-target='item'][data-sortable-list-id='#{account.id}']"
@@ -237,8 +243,12 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     assert_no_selector row, visible: :all
     visit accounts_path
 
-    within(control) { click_button I18n.t("accounts.account.show_in_sidebar") }
-    assert_selector control, text: I18n.t("accounts.account.hide_from_sidebar")
+    assert_selector marker
+    within(control) do
+      find("button[aria-haspopup='menu']").click
+      click_button I18n.t("accounts.account.show_in_sidebar")
+    end
+    assert_no_selector marker
     visit account_path(accounts(:connected))
     assert_selector row, visible: :all
   end

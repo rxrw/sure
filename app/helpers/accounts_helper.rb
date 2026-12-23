@@ -4,6 +4,18 @@ module AccountsHelper
     render "accounts/summary_card", title: title, content: content, footer: footer
   end
 
+  def sidebar_visibility_menu_item(menu, account, hidden:)
+    menu.with_item(
+      variant: "button",
+      text: hidden ? t("accounts.account.show_in_sidebar") : t("accounts.account.hide_from_sidebar"),
+      description: hidden ? t("accounts.account.show_in_sidebar_description") : t("accounts.account.hide_from_sidebar_description"),
+      href: toggle_sidebar_hidden_account_path(account, visibility: hidden ? "shown" : "hidden"),
+      method: :patch,
+      icon: hidden ? "panel-left-open" : "panel-left-close",
+      data: { turbo_frame: :_top }
+    )
+  end
+
   def sync_path_for(account)
     # Always use the account sync path, which handles syncing all providers
     sync_account_path(account)

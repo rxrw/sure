@@ -1,2 +1,1 @@
-<%= turbo_stream.replace dom_id(@account, :sidebar_visibility),
-      partial: "accounts/sidebar_visibility_control", locals: { account: @account } %>
+<%= turbo_stream.replace @account, partial: "accounts/account", locals: { account: @account } %>
