@@ -1,0 +1,38 @@
+name: Review upstream Sure
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency: review-upstream-sure
+
+jobs:
+  review:
+    if: github.repository == 'rxrw/sure' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Open a pull request for upstream changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags https://github.com/we-promise/sure.git refs/heads/main
+          git merge-base HEAD FETCH_HEAD >/dev/null
+          ahead=$(git rev-list --count HEAD..FETCH_HEAD)
+          echo "Upstream commits awaiting review: $ahead"
+          if [ "$ahead" = 0 ]; then exit 0; fi
+          pulls="repos/$GITHUB_REPOSITORY/pulls"
+          existing=$(gh api "$pulls?state=open&base=main&head=we-promise:main" --jq 'length')
+          if [ "$existing" != 0 ]; then exit 0; fi
+          gh api --method POST "$pulls" -f base=main -f head=we-promise:main \
+            -f title="Review changes from we-promise/sure main" \
+            -f body="Compare overlapping features on the same sample data. Review migrations and Docker checks. Merge with a merge commit to retain upstream history. Do not squash." \
+            --jq .html_url

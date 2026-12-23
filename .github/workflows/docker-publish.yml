@@ -1,0 +1,95 @@
+name: Publish multi-platform Docker image
+on:
+  push:
+    branches: [main, feature/docker-publish]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/rxrw/sure
+
+jobs:
+  build:
+    if: github.repository == 'rxrw/sure'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build production image
+        run: |
+          version="$(git show -s --format=%cs | tr - .)-rxrw.${GITHUB_SHA:0:12}"
+          echo "$version" > .sure-version
+          tag="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${{ matrix.arch }}"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          docker build --provenance=false --build-arg BUILD_COMMIT_SHA="$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$version" -t "$tag" .
+      - name: Check fresh installation
+        run: script/smoke-docker-image "$TAG" "$GITHUB_SHA"
+      - name: Check upgrade from the target branch
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/feature/docker-publish'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+        run: |
+          git show "$BASE:db/schema.rb" > "$RUNNER_TEMP/base-schema.rb"
+          chmod 644 "$RUNNER_TEMP/base-schema.rb"
+          script/smoke-docker-image "$TAG" "$GITHUB_SHA" "$RUNNER_TEMP/base-schema.rb"
+      - name: Stage tested architecture
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/docker-publish')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$TAG"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$TAG")
+          echo "$digest" > "digest-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/docker-publish')
+        with:
+          name: image-digest-${{ matrix.arch }}
+          path: digest-${{ matrix.arch }}
+          overwrite: true
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/docker-publish')
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: image-digest-*
+          merge-multiple: true
+      - name: Publish tested manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="$IMAGE:sha-$GITHUB_SHA"
+          docker buildx imagetools create -t "$tag" "$(<digest-amd64)" "$(<digest-arm64)"
+          docker buildx imagetools inspect "$tag" --raw | jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture] |
+            (index("amd64") != null and index("arm64") != null)'
+          docker pull "$tag"
+          docker run --rm --entrypoint sh "$tag" -c 'test "$BUILD_COMMIT_SHA" = "$1"' sh "$GITHUB_SHA"
+          echo "RXRW_IMAGE=$tag" >> "$GITHUB_STEP_SUMMARY"
