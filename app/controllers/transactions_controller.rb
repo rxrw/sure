@@ -53,7 +53,9 @@ class TransactionsController < ApplicationController
                              inflow_transaction: { entry: :account },
                              outflow_transaction: [ :category, { entry: :account } ]
                            }
-                         }
+                         },
+                         # A linked refund shows its purchase's category.
+                         { refund_as_inflow: { outflow_transaction: :category } }
                        )
 
     effective_per_page = if Current.user.preview_features_enabled? && Current.user.transactions_per_page.present?
@@ -73,6 +75,9 @@ class TransactionsController < ApplicationController
     # AccountsController#show we intentionally don't compute running balances
     # here — it would be an extra Balance query whose result is never displayed.
     @transfer_hint_transaction_ids = Current.family.transaction_ids_with_transfer_candidates(@transactions, user: Current.user)
+    # Confirmed refund links touching the page, with both sides, for the rows'
+    # refund labels and tooltips.
+    @refund_links_by_inflow, @refund_links_by_outflow = Refund.for_page(@transactions.map(&:id))
 
     # Preload split parent data
     entry_ids = @transactions.map { |t| t.entry.id }
@@ -194,7 +199,15 @@ class TransactionsController < ApplicationController
   def update
     rule_input = @entry.rule_input_snapshot
 
-    if @entry.update(permitted_entry_params)
+    # :user_edit adds the checks a person's edit must pass and a sync's need
+    # not, such as keeping a refunded purchase above what was refunded.
+    # Assigning tag_ids writes the taggings at once, so a rejected save rolls
+    # them back with it, as update would.
+    saved = Entry.transaction do
+      @entry.assign_attributes(permitted_entry_params)
+      @entry.save(context: %i[update user_edit]) || raise(ActiveRecord::Rollback)
+    end
+    if saved
       sync_needed = @entry.saved_changes_affect_balances?
       transaction = @entry.transaction
       transaction.record_category_usage!
@@ -286,7 +299,11 @@ class TransactionsController < ApplicationController
               partial: "transactions/category_provenance",
               locals: { entry: @entry }
             ),
+            turbo_stream.update(dom_id(@entry, :errors), ""),
+            (turbo_stream.update(dom_id(@entry, :refund), partial: "transactions/refund", locals: { entry: @entry }) if helpers.refund_section_title(@entry)),
+            *helpers.refund_category_streams(@entry.transaction),
             entry_row_stream,
+            *helpers.refund_counterpart_row_streams(@entry, grouped: params[:grouped], compact: is_compact),
             *flash_notification_stream_items
           ].compact
         end
@@ -894,7 +911,9 @@ class TransactionsController < ApplicationController
 
       # A matched transfer's category lives on its outflow leg; a category
       # sent for the inflow leg would look saved but never reach a budget.
-      if permitted[:entryable_attributes]&.key?(:category_id) && @entry.transaction.category_set_on_transfer_outflow?
+      # A linked refund's category is its purchase's, the same way.
+      if permitted[:entryable_attributes]&.key?(:category_id) &&
+          (@entry.transaction.category_set_on_transfer_outflow? || @entry.transaction.category_set_on_refunded_purchase?)
         permitted[:entryable_attributes] = permitted[:entryable_attributes].except(:category_id)
       end
 

@@ -442,7 +442,7 @@ RSpec.describe 'API V1 Transactions', type: :request do
               description: { type: :string, description: 'Alternative to name field' },
               notes: { type: :string },
               currency: { type: :string, description: 'Currency code' },
-              category_id: { type: :string, format: :uuid },
+              category_id: { type: :string, format: :uuid, description: "Ignored on a linked refund, which keeps its purchase's category." },
               merchant_id: { type: :string, format: :uuid },
               nature: { type: :string, enum: %w[income expense inflow outflow], description: 'Sign of the amount. Without amount, applies to the stored amount.' },
               tag_ids: {
@@ -487,7 +487,7 @@ RSpec.describe 'API V1 Transactions', type: :request do
         run_test!
       end
 
-      response '422', 'validation error - unknown nature, an amount or nature change on a transfer, malformed tag_ids, or a tag, category or merchant id the family cannot use' do
+      response '422', 'validation error - unknown nature, an amount or nature change on a transfer, malformed tag_ids, a tag, category or merchant id the family cannot use, or an edit that breaks a refund link (a purchase below what was refunded, a refund before its purchase or above what is left)' do
         schema '$ref' => '#/components/schemas/ErrorResponse'
 
         let(:body) { { transaction: { tag_ids: [ SecureRandom.uuid ] } } }

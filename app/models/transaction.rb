@@ -1,5 +1,5 @@
 class Transaction < ApplicationRecord
-  include Entryable, Transferable, Ruleable, Splittable
+  include Entryable, Transferable, Refundable, Ruleable, Splittable
 
   belongs_to :category, optional: true
   belongs_to :merchant, optional: true
@@ -508,6 +508,7 @@ class Transaction < ApplicationRecord
   #     would look saved but never reach a budget.
   def category_editable?
     return false if category_set_on_transfer_outflow?
+    return false if category_set_on_refunded_purchase?
     return true unless transfer?
     return true unless transfer
 
