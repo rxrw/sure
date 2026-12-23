@@ -7,6 +7,19 @@ zh-TW:
   accounts:
     not_authorized: 您沒有管理這個帳戶的權限
     account:
+      sidebar_hidden: 側欄已隱藏
+      hide_from_sidebar: 從側欄隱藏
+      hide_from_sidebar_description: 僅對你的側欄生效，不影響餘額和統計
+      show_in_sidebar: 恢復顯示
+      show_in_sidebar_description: 重新在你的側欄中顯示此帳戶
+      enable_description: 重新計入淨資產和報表
+      disable_description: 從淨資產、報表和側欄中移除
+      disable_confirm:
+        title: 要停用「%{account}」嗎？
+        body: 停用後，帳戶將從側欄移除，且不再計入淨資產、合計、預算和報表。歷史記錄會保留，隨時可以重新啟用。如果只想整理側欄，請選擇「從側欄隱藏」。
+        button: 停用帳戶
+      exclude_from_reports_description: 仍計入淨資產，不計入報表和預算
+      include_in_reports_description: 重新計入報表和預算
       complete_setup: 完成設定
       edit: 編輯
       link_lunchflow: 連結 Lunch Flow
@@ -148,6 +161,34 @@ zh-TW:
       new_debt: 新增負債
       new_account: 新增帳戶
       new_account_group: 新增%{account_group}
+      expand_all: 全部展開
+      collapse_all: 全部收合
+      reorder_account: "移動 %{account}"
+      reorder_hint: 拖曳以重新排序。使用鍵盤時，按 Enter 鍵，再按方向鍵。
+      sort_mode:
+        start: 排序帳戶
+        hint: 拖曳帳戶把手以重新排序。
+        done: 完成
+      settings:
+        title: 側欄設定
+        sort_by: 帳戶排序方式
+        orders:
+          name_asc: 名稱（遞增）
+          name_desc: 名稱（遞減）
+          balance_desc: 餘額（從高到低）
+          balance_asc: 餘額（從低到高）
+          manual: 自定義順序
+        reorder: 調整帳戶順序…
+        hide_accounts: 隱藏帳戶…
+        hide_accounts_count:
+          one: 隱藏帳戶…（已隱藏 1 個）
+          other: 隱藏帳戶…（已隱藏 %{count} 個）
+    sidebar_visibility:
+      title: 在側欄顯示
+      subtitle: 取消勾選即可從側欄隱藏帳戶。
+      empty: 暫無帳戶。
+      hint: 隱藏只影響你的側欄，不改變淨資產、報表和分組合計。
+      save: 儲存
     types:
       depository: 現金/存款
       investment: 投資

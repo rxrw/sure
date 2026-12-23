@@ -41,6 +41,7 @@ en:
       exclude_from_reports_description: Still counts in net worth, not in reports or budgets
       include_in_reports: Include in reports
       include_in_reports_description: Counts in reports and budgets again
+      sidebar_hidden: Hidden from sidebar
       hide_from_sidebar: Hide from sidebar
       hide_from_sidebar_description: Only hides it from your sidebar; totals don't change
       show_in_sidebar: Show in sidebar

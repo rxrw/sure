@@ -222,6 +222,27 @@ class AccountManualOrderTest < ApplicationSystemTestCase
     end
   end
 
+  test "account rows update visibility in place without resetting the accounts page" do
+    account = accounts(:depository)
+    visit accounts_path
+    control = "#sidebar_visibility_account_#{account.id}"
+    page.execute_script("document.body.dataset.visibilityTest = 'present'")
+
+    within(control) { click_button I18n.t("accounts.account.hide_from_sidebar") }
+    assert_selector control, text: I18n.t("accounts.account.sidebar_hidden")
+    assert_selector "body[data-visibility-test='present']"
+    visit account_path(accounts(:connected))
+    row = "[data-sortable-list-target='item'][data-sortable-list-id='#{account.id}']"
+    assert_selector "[data-testid='account-sidebar-tabs']"
+    assert_no_selector row, visible: :all
+    visit accounts_path
+
+    within(control) { click_button I18n.t("accounts.account.show_in_sidebar") }
+    assert_selector control, text: I18n.t("accounts.account.hide_from_sidebar")
+    visit account_path(accounts(:connected))
+    assert_selector row, visible: :all
+  end
+
   test "an account can be hidden and restored through the sidebar dialog" do
     account = accounts(:connected)
     row = "[data-sortable-list-target='item'][data-sortable-list-id='#{account.id}']"

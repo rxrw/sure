@@ -326,11 +326,22 @@ class AccountsController < ApplicationController
     redirect_back_or_to root_path, status: :see_other
   end
 
-  # Hides or shows one account in the current user's sidebar, from the
-  # account menu on the accounts page.
   def toggle_sidebar_hidden
-    Current.user.toggle_sidebar_hidden_account(@account.id)
-    redirect_to accounts_path
+    return head :unprocessable_entity unless @account.status.in?(Account::VISIBLE_STATUSES)
+
+    # Older pages submit a toggle. New controls send the desired state so
+    # repeated clicks or a stale tab cannot undo a change.
+    saved = case params[:visibility]
+    when "hidden" then Current.user.change_sidebar_hidden_accounts(hide: [ @account.id ])
+    when "shown" then Current.user.change_sidebar_hidden_accounts(show: [ @account.id ])
+    when nil then Current.user.toggle_sidebar_hidden_account(@account.id)
+    end
+    return head :unprocessable_entity unless saved
+
+    respond_to do |format|
+      format.turbo_stream
+      format.html { redirect_to accounts_path, status: :see_other }
+    end
   end
 
   def toggle_active

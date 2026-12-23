@@ -8,6 +8,19 @@ zh-CN:
   accounts:
     not_authorized: 您没有权限管理此账户
     account:
+      sidebar_hidden: 侧栏已隐藏
+      hide_from_sidebar: 从侧栏隐藏
+      hide_from_sidebar_description: 仅对你的侧栏生效，不影响余额和统计
+      show_in_sidebar: 恢复显示
+      show_in_sidebar_description: 重新在你的侧栏中显示此账户
+      enable_description: 重新计入净资产和报表
+      disable_description: 从净资产、报表和侧栏中移除
+      disable_confirm:
+        title: 要停用“%{account}”吗？
+        body: 停用后，账户将从侧栏移除，且不再计入净资产、合计、预算和报表。历史记录会保留，随时可以重新启用。如果只想整理侧栏，请选择“从侧栏隐藏”。
+        button: 停用账户
+      exclude_from_reports_description: 仍计入净资产，不计入报表和预算
+      include_in_reports_description: 重新计入报表和预算
       complete_setup: 完成设置
       edit: 编辑
       link_lunchflow: 连接 Lunch Flow
@@ -215,6 +228,26 @@ zh-CN:
         start: 对账户排序
         hint: 拖动账户的手柄对其进行重新排序。
         done: 完成
+      settings:
+        title: 侧栏设置
+        sort_by: 账户排序方式
+        orders:
+          name_asc: 名称（升序）
+          name_desc: 名称（降序）
+          balance_desc: 余额（从高到低）
+          balance_asc: 余额（从低到高）
+          manual: 自定义顺序
+        reorder: 调整账户顺序…
+        hide_accounts: 隐藏账户…
+        hide_accounts_count:
+          one: 隐藏账户…（已隐藏 1 个）
+          other: 隐藏账户…（已隐藏 %{count} 个）
+    sidebar_visibility:
+      title: 在侧栏显示
+      subtitle: 取消勾选即可从侧栏隐藏账户。
+      empty: 暂无账户。
+      hint: 隐藏只影响你的侧栏，不改变净资产、报表和分组合计。
+      save: 保存
     types:
       depository: 现金
       investment: 投资

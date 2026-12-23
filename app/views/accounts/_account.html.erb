@@ -49,6 +49,9 @@
           <% if account.institution_name.present? %>
             <p class="sm:hidden text-sm text-secondary truncate"><%= account.institution_name %></p>
           <% end %>
+          <% if account.status.in?(Account::VISIBLE_STATUSES) %>
+            <%= render "accounts/sidebar_visibility_control", account: account %>
+          <% end %>
         <% end %>
       </div>
     </div>
@@ -123,14 +126,6 @@
               <% menu.with_item(variant: "button", text: t("accounts.account.include_in_reports"), description: t("accounts.account.include_in_reports_description"), href: toggle_exclude_from_reports_account_path(account), method: :patch, icon: "eye", data: { turbo_frame: :_top }) %>
             <% else %>
               <% menu.with_item(variant: "button", text: t("accounts.account.exclude_from_reports"), description: t("accounts.account.exclude_from_reports_description"), href: toggle_exclude_from_reports_account_path(account), method: :patch, icon: "eye-off", data: { turbo_frame: :_top }) %>
-            <% end %>
-          <% end %>
-
-          <% if account.active? %>
-            <% if Current.user&.sidebar_hidden_account_ids&.include?(account.id.to_s) %>
-              <% menu.with_item(variant: "button", text: t("accounts.account.show_in_sidebar"), description: t("accounts.account.show_in_sidebar_description"), href: toggle_sidebar_hidden_account_path(account), method: :patch, icon: "panel-left-open", data: { turbo_frame: :_top }) %>
-            <% else %>
-              <% menu.with_item(variant: "button", text: t("accounts.account.hide_from_sidebar"), description: t("accounts.account.hide_from_sidebar_description"), href: toggle_sidebar_hidden_account_path(account), method: :patch, icon: "panel-left-close", data: { turbo_frame: :_top }) %>
             <% end %>
           <% end %>
 

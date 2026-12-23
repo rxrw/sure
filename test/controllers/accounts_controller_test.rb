@@ -3903,6 +3903,43 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert @user.finance_accounts.exists?(@account.id)
   end
 
+  test "draft accounts have a localized sidebar control independent of setup" do
+    @user.update!(locale: "zh-CN")
+    @account.update!(status: "draft")
+    control = dom_id(@account, :sidebar_visibility)
+
+    get accounts_url
+    assert_select "turbo-frame##{dom_id(@account)}" do
+      assert_select "a", text: /完成设置/
+      assert_select "##{control} button", text: /从侧栏隐藏/
+    end
+
+    2.times do
+      patch toggle_sidebar_hidden_account_url(@account), params: { visibility: "hidden" }, as: :turbo_stream
+      assert_response :success
+      assert_turbo_stream action: "replace", target: control do
+        assert_select "span", text: /侧栏已隐藏/
+        assert_select "button", text: /恢复显示/
+      end
+      assert_includes @user.reload.sidebar_hidden_account_ids, @account.id
+    end
+
+    get accounts_url
+    assert_select "##{control} span", text: /侧栏已隐藏/
+    patch toggle_sidebar_hidden_account_url(@account), params: { visibility: "shown" }, as: :turbo_stream
+    assert_not_includes @user.reload.sidebar_hidden_account_ids, @account.id
+    assert @account.reload.draft?
+  end
+
+  test "disabled accounts cannot change sidebar visibility" do
+    @account.disable!
+    get accounts_url
+    assert_select "##{dom_id(@account, :sidebar_visibility)}", count: 0
+    patch toggle_sidebar_hidden_account_url(@account), params: { visibility: "hidden" }
+    assert_response :unprocessable_entity
+    assert_not_includes @user.reload.sidebar_hidden_account_ids, @account.id
+  end
+
   test "toggle_sidebar_hidden hides and shows an account in the user's sidebar" do
     patch toggle_sidebar_hidden_account_url(@account)
     assert_redirected_to accounts_path
