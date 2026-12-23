@@ -52,15 +52,32 @@ jobs:
           git show "$BASE:db/schema.rb" > "$RUNNER_TEMP/base-schema.rb"
           chmod 644 "$RUNNER_TEMP/base-schema.rb"
           script/smoke-docker-image "$TAG" "$GITHUB_SHA" "$RUNNER_TEMP/base-schema.rb"
-      - name: Stage tested architecture
+      - name: Sign in to GHCR
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/docker-publish')
-        env:
-          GH_TOKEN: ${{ github.token }}
+        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push tested architecture
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/docker-publish')
         run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$TAG"
-          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$TAG")
-          echo "$digest" > "digest-${{ matrix.arch }}"
+          for delay in 0 5 15; do
+            sleep "$delay"
+            if docker push "$TAG" > "$RUNNER_TEMP/push.log" 2>&1; then
+              tail -n 1 "$RUNNER_TEMP/push.log"
+              exit 0
+            fi
+          done
+          tail -n 5 "$RUNNER_TEMP/push.log"
+          echo "::error::GHCR push failed. $(tail -n 1 "$RUNNER_TEMP/push.log" | cut -d '?' -f1 | cut -c1-220)"
+          exit 1
+      - name: Resolve registry digest
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/docker-publish')
+        run: |
+          digest=$(docker buildx imagetools inspect "$TAG" | awk '$1 == "Digest:" { print $2 }')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "$IMAGE@$digest" > "digest-${{ matrix.arch }}"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/docker-publish')
         with:
