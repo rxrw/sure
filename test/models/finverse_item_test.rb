@@ -137,4 +137,34 @@ class FinverseItemTest < ActiveSupport::TestCase
     assert_equal BigDecimal("413.27"), account.reload.balance
     assert_equal account, sync.children.sole.syncable
   end
+
+  test "a confirmed empty transaction warning still syncs the balance without advancing the lookback" do
+    account = accounts(:depository)
+    account.entries.where(entryable_type: "Transaction").delete_all
+    item = account.family.finverse_items.create!(login_identity_id: "empty-transactions", name: "Finverse",
+      access_token: "identity-token", refresh_token: "refresh", token_expires_at: 1.hour.from_now)
+    deposit = item.finverse_accounts.create!(account_id: "deposit", name: "Deposit", currency: account.currency)
+    deposit.link!(account, start_date: Date.current)
+    provider = mock
+    item.stubs(:provider).returns(provider)
+    FinverseItem.stubs(:available?).returns(true)
+    provider.expects(:identity).returns(
+      "login_identity_id" => "empty-transactions", "status" => "DATA_RETRIEVAL_PARTIALLY_SUCCESSFUL",
+      "last_success" => Time.current.iso8601, "product_status" => {
+        "online_transactions" => { "status" => "WARNING", "status_details" => "ONLINE_TRANSACTIONS_NOT_FOUND" }
+      }
+    )
+    provider.expects(:accounts).returns("accounts" => [ {
+      "account_id" => "deposit", "account_name" => "Deposit", "account_type" => { "type" => "DEPOSIT" },
+      "account_currency" => account.currency, "balance" => { "currency" => account.currency, "value" => "876.54" }
+    } ])
+    provider.expects(:transactions).with("identity-token", account_id: "deposit", since: Date.current).returns([])
+
+    sync = item.syncs.create!
+    item.perform_sync(sync)
+    assert_empty account.entries.where(entryable_type: "Transaction")
+    assert_equal BigDecimal("876.54"), account.reload.balance
+    assert_nil deposit.reload.last_imported_snapshot_at
+    assert_equal account, sync.children.sole.syncable
+  end
 end

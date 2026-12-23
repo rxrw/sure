@@ -109,6 +109,8 @@ class FinverseItem < ProviderItem
     @snapshot_at = Time.iso8601(identity.fetch("last_success"))
     @sync_start_date = sync_start_date
     @transaction_health = identity.dig("product_status", "online_transactions", "status")
+    @transactions_not_found = @transaction_health == "WARNING" &&
+      identity.dig("product_status", "online_transactions", "status_details") == "ONLINE_TRANSACTIONS_NOT_FOUND"
     result = provider.accounts(@sync_token)
     @snapshots = result.fetch("accounts", []).select { |record| FinverseAccount.supported?(record) }.index_by { |record| record.fetch("account_id") }
     bank = result.dig("institution", "institution_name").presence
@@ -127,13 +129,14 @@ class FinverseItem < ProviderItem
   def process_accounts
     @processed_account_ids = []
     finverse_accounts.joins(:account).merge(Account.visible).includes(:account).map do |provider_account|
-      if !provider_account.balance_only? && @transaction_health.present? && @transaction_health != "SUCCESS"
+      if !provider_account.balance_only? && @transaction_health.present? && @transaction_health != "SUCCESS" && !@transactions_not_found
         raise Provider::Finverse::ApiError, "Finverse has not confirmed transaction data is ready"
       end
 
       provider_account.import!(
         provider: provider, token: @sync_token, snapshot: @snapshots[provider_account.account_id],
-        snapshot_at: @snapshot_at, requested_start: @sync_start_date
+        snapshot_at: @snapshot_at, requested_start: @sync_start_date,
+        expect_empty_transactions: @transactions_not_found && !provider_account.balance_only?
       )
       @processed_account_ids << provider_account.account.id
       { success: true }

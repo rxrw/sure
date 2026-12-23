@@ -64,7 +64,7 @@ class FinverseAccount < ProviderAccount
     end
   end
 
-  def import!(provider:, token:, snapshot:, snapshot_at:, requested_start:)
+  def import!(provider:, token:, snapshot:, snapshot_at:, requested_start:, expect_empty_transactions: false)
     raise AccountDataError, "The linked account is missing from Finverse" unless snapshot
     return if last_imported_snapshot_at && snapshot_at <= last_imported_snapshot_at && (balance_only? || requested_start.nil?)
 
@@ -74,6 +74,9 @@ class FinverseAccount < ProviderAccount
     balance = -balance if accountable_type == "CreditCard"
     snapshot_date = snapshot_at.in_time_zone("Asia/Hong_Kong").to_date
     entries = balance_only? ? [] : posted_entries(provider, token, requested_start, snapshot_date)
+    if expect_empty_transactions && entries.any?
+      raise AccountDataError, "Finverse has not confirmed that the returned transactions are complete"
+    end
 
     target.with_lock do
       reload
@@ -86,7 +89,12 @@ class FinverseAccount < ProviderAccount
 
       result = target.set_current_balance(balance, date: snapshot_date, schedule_sync: false)
       raise AccountDataError, "Sure could not record the Finverse balance" unless result.success?
-      attributes = { last_imported_snapshot_at: [ last_imported_snapshot_at, snapshot_at ].compact.max }
+      attributes = {}
+      # A balance received while Finverse reports no transactions must not move
+      # the transaction lookback forward before transaction data is confirmed.
+      unless expect_empty_transactions
+        attributes[:last_imported_snapshot_at] = [ last_imported_snapshot_at, snapshot_at ].compact.max
+      end
       attributes[:current_balance] = balance unless result.historical?
       update!(attributes)
     end
