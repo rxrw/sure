@@ -18,13 +18,16 @@ module Family::OnchainWalletConnectable
   end
 
   def onchain_wallet_item!
-    onchain_wallet_item || create_onchain_wallet_item!
+    onchain_wallet_item || with_lock { onchain_wallet_item || create_onchain_wallet_item! }
   end
 
   def create_onchain_wallet_item!
-    onchain_wallet_items.create!(name: I18n.t("onchain.institution_name")).tap do |item|
-      item.set_onchain_institution_defaults!
-    end
+    build_onchain_wallet_item.tap(&:save!)
+  end
+
+  def build_onchain_wallet_item
+    name = I18n.t("onchain.institution_name")
+    onchain_wallet_items.build(name: name, institution_name: name)
   end
 
   def has_onchain_wallets?

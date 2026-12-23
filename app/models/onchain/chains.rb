@@ -87,15 +87,15 @@ module Onchain
 
     # Every EVM network shares one adapter; what makes them different is data.
     # `etherscan_chain_id` is set only where a family-supplied Etherscan key is
-    # accepted, which today is Ethereum alone. `explorer_backend` names the
-    # keyless data source when it is not Blockscout.
+    # accepted. `blockscout_chain_id` enables the authenticated multichain API.
+    # `explorer_backend` names the default data source when it is not Blockscout.
     EVM = [
-      { key: ETHEREUM, symbol: "ETH",  name: "Ethereum", price_chain: "ethereum", explorer_url: "https://eth.blockscout.com",      etherscan_chain_id: "1" },
-      { key: "base",     symbol: "ETH",  name: "Ethereum", price_chain: "base", explorer_url: "https://base.blockscout.com" },
-      { key: "arbitrum", symbol: "ETH",  name: "Ethereum", price_chain: "arbitrum", explorer_url: "https://arbitrum.blockscout.com" },
-      { key: "optimism", symbol: "ETH",  name: "Ethereum", price_chain: "optimism", explorer_url: "https://optimism.blockscout.com" },
-      { key: "polygon",  symbol: "POL",  name: "Polygon",  price_chain: "polygon", explorer_url: "https://polygon.blockscout.com" },
-      { key: "gnosis",   symbol: "XDAI", name: "xDai",     price_chain: "xdai", explorer_url: "https://gnosis.blockscout.com" },
+      { key: ETHEREUM, symbol: "ETH",  name: "Ethereum", price_chain: "ethereum", explorer_url: "https://eth.blockscout.com", blockscout_chain_id: 1, etherscan_chain_id: "1" },
+      { key: "base",     symbol: "ETH",  name: "Ethereum", price_chain: "base", explorer_url: "https://base.blockscout.com", blockscout_chain_id: 8453 },
+      { key: "arbitrum", symbol: "ETH",  name: "Ethereum", price_chain: "arbitrum", explorer_url: "https://arbitrum.blockscout.com", blockscout_chain_id: 42161 },
+      { key: "optimism", symbol: "ETH",  name: "Ethereum", price_chain: "optimism", explorer_url: "https://optimism.blockscout.com", blockscout_chain_id: 10 },
+      { key: "polygon",  symbol: "POL",  name: "Polygon",  price_chain: "polygon", explorer_url: "https://polygon.blockscout.com", blockscout_chain_id: 137 },
+      { key: "gnosis",   symbol: "XDAI", name: "xDai",     price_chain: "xdai", explorer_url: "https://gnosis.blockscout.com", blockscout_chain_id: 100 },
       { key: "avalanche", symbol: "AVAX", name: "Avalanche", price_chain: "avax", explorer_url: "https://api.routescan.io/v2/network/mainnet/evm/43114", explorer_backend: "routescan" }
     ].freeze
 
@@ -143,6 +143,7 @@ module Onchain
           adapter_options: {
             chain: evm[:key],
             explorer_url: evm[:explorer_url],
+            blockscout_chain_id: evm[:blockscout_chain_id],
             etherscan_chain_id: evm[:etherscan_chain_id],
             explorer_backend: evm[:explorer_backend]
           }.compact

@@ -1,12 +1,7 @@
 # frozen_string_literal: true
 
-# Keyless EVM data source backed by a public Blockscout instance.
-#
-# The default backend for every supported network: no API key, and its address
-# summary answers "is this address worth tracking here?" in a single request,
-# including for wallets that hold only tokens. The instance URL comes from the
-# chain registry; self-hosters running their own indexer can override it with
-# BLOCKSCOUT_<CHAIN>_URL.
+# EVM data source backed by a public Blockscout instance or the authenticated
+# multichain API. Both expose the same v2 address and collection endpoints.
 class Provider::Blockscout
   include Provider::EvmExplorer
   include HTTParty
@@ -23,6 +18,7 @@ class Provider::Blockscout
   ACTIVITY_FLAGS = %w[has_tokens has_token_transfers has_logs].freeze
 
   ERC20_TYPE = "ERC-20"
+  PRO_API_URL = "https://api.blockscout.com"
 
   DEFAULT_MAX_PAGES = 10
   MIN_REQUEST_INTERVAL = 0.2
@@ -39,9 +35,15 @@ class Provider::Blockscout
 
   # Detection reads on the request thread and cannot afford the sync's patience,
   # so both the per-request timeout and the retry count are the caller's to set.
-  def initialize(chain:, base_url:, max_pages: DEFAULT_MAX_PAGES, request_timeout: nil, max_retries: MAX_RETRIES)
+  def initialize(chain:, base_url:, chain_id: nil, api_key: nil, max_pages: DEFAULT_MAX_PAGES, request_timeout: nil, max_retries: MAX_RETRIES)
     @chain = chain.to_s
-    @base_url = ENV["BLOCKSCOUT_#{@chain.upcase}_URL"].presence || base_url
+    override_url = ENV["BLOCKSCOUT_#{@chain.upcase}_URL"].presence
+    if override_url || chain_id.blank? || api_key.blank?
+      @base_url = override_url || base_url
+    else
+      @base_url = "#{PRO_API_URL}/#{chain_id}"
+      @api_key = api_key
+    end
     @max_pages = max_pages
     @request_timeout = request_timeout
     @max_retries = max_retries
@@ -216,10 +218,15 @@ class Provider::Blockscout
       end
     end
 
-    def request_options(**options)
-      return options if @request_timeout.nil?
+    def request_options
+      options = {}
+      options[:timeout] = @request_timeout if @request_timeout
+      if @api_key
+        options[:headers] = { "Authorization" => "Bearer #{@api_key}" }
+        options[:follow_redirects] = false
+      end
 
-      options.merge(timeout: @request_timeout)
+      options
     end
 
     def throttle_request
