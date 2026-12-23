@@ -98,6 +98,7 @@ class Provider::ConnectionDeclarationTest < ActiveSupport::TestCase
     "coinspot"       => [ ->(i) { i.active.ordered }, ->(i) { i.active.ordered } ],
     "coinstats"      => [ ->(i) { i.ordered }, ->(i) { i.ordered } ],
     "enable_banking" => [ ->(i) { i.ordered }, ->(i) { i.ordered } ],
+    "finverse"       => [ ->(i) { i.ordered.select(:id, :name, :status) }, ->(i) { i.ordered } ],
     "fio"            => [ ->(i) { i.active.ordered }, ->(i) { i.active.ordered } ],
     "ibkr"           => [ ->(i) { i.ordered.select(:id) }, ->(i) { i.ordered } ],
     "indexa_capital" => [ ->(i) { i.ordered.select(:id) }, ->(i) { i.ordered } ],
