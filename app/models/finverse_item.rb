@@ -29,14 +29,20 @@ class FinverseItem < ProviderItem
   def credentials_update_required? = requires_update?
   def institution_display_name = name
 
-  def self.authorize!(family:, provider:, code:, reconnect_id:)
+  def self.authorize!(family:, provider:, code:, callback_identity_id:, reconnect_id:)
     tokens = provider.exchange_code(code)
     identity_id = tokens.fetch("login_identity_id")
     raise Provider::Finverse::ApiError, "Finverse returned no bank connection" if identity_id.blank?
 
+    if callback_identity_id && callback_identity_id != identity_id
+      raise Provider::Finverse::ApiError, "Finverse callback and grant refer to different bank connections"
+    end
+
+    # Finverse returns its own user ID. The session-bound OAuth state already
+    # establishes the Sure family, and the grant must match Finverse's identity.
     identity = provider.identity(tokens.fetch("access_token"))
-    unless identity["login_identity_id"] == identity_id && identity["user_id"] == family.id
-      raise Provider::Finverse::ApiError, "Finverse authorized a different family or bank connection"
+    unless identity["login_identity_id"] == identity_id
+      raise Provider::Finverse::ApiError, "Finverse authorized a different bank connection"
     end
 
     family.with_lock do

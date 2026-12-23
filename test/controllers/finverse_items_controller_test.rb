@@ -21,8 +21,8 @@ class FinverseItemsControllerTest < ActionDispatch::IntegrationTest
       "login_identity_id" => "finverse-id", "access_token" => "test-access",
       "refresh_token" => "test-refresh", "expires_in" => 3600
     )
-    @provider.expects(:identity).with("test-access").returns("login_identity_id" => "finverse-id", "user_id" => @user.family_id)
-    get callback_finverse_items_url, params: { state: state, code: "valid-code" }
+    @provider.expects(:identity).with("test-access").returns("login_identity_id" => "finverse-id", "user_id" => "finverse-owned-user-id")
+    get callback_finverse_items_url, params: { state: state, code: "valid-code", login_identity_id: "finverse-id" }
     assert_redirected_to finish_finverse_items_url
     assert_equal "no-store", response.headers["Cache-Control"]
     assert_equal "no-referrer", response.headers["Referrer-Policy"]
@@ -36,6 +36,21 @@ class FinverseItemsControllerTest < ActionDispatch::IntegrationTest
 
     post callback_finverse_items_url, params: { state: state, code: "valid-code" }
     follow_redirect!
+    assert_redirected_to settings_providers_url
+  end
+
+  test "a callback cannot bind a different bank connection from the one in its grant" do
+    @provider.expects(:link_url).returns("https://link.prod.finverse.net/onboarding")
+    post connect_finverse_items_url
+    state = request.session[FinverseItemsController::STATE_KEY].keys.first
+
+    @provider.expects(:exchange_code).with("valid-code").returns("login_identity_id" => "finverse-id")
+    @provider.expects(:identity).never
+    get callback_finverse_items_url, params: { state: state, code: "valid-code", login_identity_id: "other-identity" }
+
+    assert_no_difference -> { @user.family.finverse_items.count } do
+      follow_redirect!
+    end
     assert_redirected_to settings_providers_url
   end
 

@@ -32,10 +32,12 @@ class FinverseItemsController < ApplicationController
   def callback
     state = params[:state]
     code = params[:code]
+    identity_id = params[:login_identity_id]
     if state.is_a?(String) && state.match?(/\A[A-Za-z0-9_-]{43}\z/) &&
-       (code.nil? || (code.is_a?(String) && code.bytesize <= 1000))
+       (code.nil? || (code.is_a?(String) && code.bytesize <= 1000)) &&
+       (identity_id.nil? || (identity_id.is_a?(String) && identity_id.match?(/\A[A-Za-z0-9_-]{1,100}\z/)))
       cookies.encrypted[HANDOFF_COOKIE] = {
-        value: { state: state, code: code, error: params[:error].present? }.to_json,
+        value: { state: state, code: code, login_identity_id: identity_id, error: params[:error].present? }.to_json,
         expires: 2.minutes.from_now, path: finish_finverse_items_path,
         same_site: :lax, httponly: true, secure: request.ssl?
       }
@@ -54,14 +56,18 @@ class FinverseItemsController < ApplicationController
     session[STATE_KEY] = pending
     unless grant && grant["session_id"] == Current.session.id && grant["family_id"] == Current.family.id &&
            grant["expires_at"] >= Time.current.to_i && !handoff["error"] && handoff["code"].present?
+      Rails.logger.info("[Finverse] No valid session-bound authorization handoff")
       return fail_to_settings(:authorization_failed)
     end
 
     item = FinverseItem.authorize!(family: Current.family, provider: Provider::Finverse.new,
-                                  code: handoff["code"], reconnect_id: grant["item_id"])
+                                  code: handoff["code"], callback_identity_id: handoff["login_identity_id"],
+                                  reconnect_id: grant["item_id"])
     FinverseInitialSyncJob.perform_later(item)
     redirect_to finverse_item_path(item), notice: t("finverse_items.authorized"), status: :see_other
-  rescue Provider::Finverse::ApiError, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, KeyError, JSON::ParserError
+  rescue Provider::Finverse::ApiError, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, KeyError, JSON::ParserError => error
+    status = error.is_a?(Provider::Finverse::ApiError) ? error.message[/HTTP (\d{3})/, 1] : nil
+    Rails.logger.warn("[Finverse] Authorization failed (#{error.class}, HTTP status: #{status || 'unavailable'})")
     fail_to_settings(:authorization_failed)
   end
 
