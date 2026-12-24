@@ -1,7 +1,7 @@
 class Rule::ConditionFilter
   UnsupportedOperatorError = Class.new(StandardError)
 
-  TYPES = [ "text", "number", "select" ]
+  TYPES = [ "text", "number", "date", "select" ]
 
   # Operators whose value is a pattern, not text. The pattern is bound as given,
   # and matched against the column as stored: collapsing whitespace on either
@@ -30,6 +30,11 @@ class Rule::ConditionFilter
       [ :less_than_or_equal_to, "<=" ],
       [ :is_equal_to, "=" ],
       [ :not_equal_to, "!=" ]
+    ],
+    "date" => [
+      [ :on, "=" ],
+      [ :on_or_after, ">=" ],
+      [ :on_or_before, "<=" ]
     ],
     "select" => [
       [ :equal_to, "=" ],

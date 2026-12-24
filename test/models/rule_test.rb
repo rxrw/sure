@@ -10,6 +10,65 @@ class RuleTest < ActiveSupport::TestCase
     @groceries_category = @family.categories.create!(name: "Groceries")
   end
 
+  test "tags expenses within an inclusive scene date range and leaves exceptions alone" do
+    first_day = Date.new(2026, 12, 24)
+    last_day = Date.new(2027, 1, 3)
+    cigarettes = @family.categories.create!(name: "Cigarettes")
+    scene = @family.tags.create!(name: "Vacation")
+    existing_tag = @family.tags.create!(name: "Concert")
+    first_expense = create_transaction(date: first_day, account: @account, tags: [ existing_tag ])
+    excluded = [
+      create_transaction(date: first_day.prev_day, account: @account),
+      create_transaction(date: last_day.next_day, account: @account),
+      create_transaction(date: first_day, account: @account, category: cigarettes),
+      create_transaction(date: first_day, account: @account, amount: -100),
+      create_transaction(date: first_day, account: @account, kind: "funds_movement")
+    ]
+
+    rule = @family.rules.create!(
+      name: "Vacation",
+      resource_type: "transaction",
+      active: true,
+      apply_immediately: true,
+      conditions_attributes: [
+        { condition_type: "transaction_date", operator: ">=", value: first_day.iso8601 },
+        { condition_type: "transaction_date", operator: "<=", value: last_day.iso8601 },
+        { condition_type: "transaction_type", operator: "=", value: "expense" },
+        { condition_type: "transaction_category", operator: "!=", value: cigarettes.id }
+      ],
+      actions_attributes: [
+        { action_type: "set_transaction_tags", value: [ scene.id ] }
+      ]
+    )
+
+    assert_equal 1, rule.apply
+    assert_equal [ scene.id, existing_tag.id ].sort, first_expense.transaction.reload.tag_ids.sort
+
+    late_expense = create_transaction(date: last_day, account: @account)
+    ApplyImmediateRulesJob.perform_now(@family, transaction_ids: [ late_expense.entryable_id ])
+
+    assert_equal [ scene.id ], late_expense.transaction.reload.tag_ids
+    excluded.each { |entry| assert_empty entry.transaction.reload.tag_ids }
+    assert_equal 0, rule.apply
+  end
+
+  test "rejects invalid transaction dates and operators before saving" do
+    rule = @family.rules.build(resource_type: "transaction")
+    rule.actions.build(action_type: "exclude_transaction")
+    condition = rule.conditions.build(condition_type: "transaction_date", operator: "<=", value: "2027-02-29")
+
+    assert_not rule.valid?
+    assert condition.errors.of_kind?(:value, :invalid)
+
+    condition.value = "2028-02-29"
+    condition.operator = "like"
+    assert_not rule.valid?
+    assert condition.errors.of_kind?(:operator, :invalid)
+
+    condition.operator = "<="
+    assert rule.valid?
+  end
+
   test "rejects setting and appending the notes in the same rule" do
     rule = @family.rules.build(resource_type: "transaction")
     rule.actions.build(action_type: "append_transaction_notes", value: "Check receipt")

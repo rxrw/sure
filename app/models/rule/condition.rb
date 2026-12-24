@@ -21,6 +21,7 @@ class Rule::Condition < ApplicationRecord
   validates_with DatabaseTextValidator, attributes: %i[condition_type operator value]
 
   validate :regex_value_is_safe, if: :regex_value_changed?
+  validate :transaction_date_is_valid, if: -> { condition_type == "transaction_date" }
 
   accepts_nested_attributes_for :sub_conditions, allow_destroy: true
 
@@ -109,6 +110,12 @@ class Rule::Condition < ApplicationRecord
   end
 
   private
+    def transaction_date_is_valid
+      errors.add(:value, :invalid) unless Rule::ConditionFilter::TransactionDate.parse_date(value)
+      date_operators = Rule::ConditionFilter::OPERATORS_MAP.fetch("date")
+      errors.add(:operator, :invalid) unless date_operators.any? { |_, allowed| allowed == operator }
+    end
+
     # A blank value is already reported by the presence validation, and one the
     # database will not store (a null byte, malformed UTF-8) by
     # DatabaseTextValidator. Neither can be probed: the driver refuses to send it.
