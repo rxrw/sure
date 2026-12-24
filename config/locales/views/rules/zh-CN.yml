@@ -194,6 +194,8 @@ zh-CN:
       confirm_button: 重置缓存
       success: AI 缓存正在清除，这可能需要一点时间。
     condition_filters:
+      transaction_date:
+        label: 交易日期
       transaction_additional_detail:
         label: 其他详情（键=值）
       transaction_type:
@@ -202,6 +204,9 @@ zh-CN:
         transfer: 转账
         equal_to: 等于
       operators:
+        'on': 等于
+        on_or_after: 当日或之后
+        on_or_before: 当日或之前
         contains: 包含
         does_not_contain: 不包含
         starts_with: 开头为

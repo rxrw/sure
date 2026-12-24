@@ -3,6 +3,7 @@ class Rule::Registry::TransactionResource < Rule::Registry
     Rule::ConditionFilter::TransactionName,
     Rule::ConditionFilter::TransactionAmount,
     Rule::ConditionFilter::TransactionType,
+    Rule::ConditionFilter::TransactionDate,
     Rule::ConditionFilter::TransactionMerchant,
     Rule::ConditionFilter::TransactionCategory,
     Rule::ConditionFilter::TransactionTag,

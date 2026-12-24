@@ -194,6 +194,8 @@ en:
       confirm_button: Reset Cache
       success: AI cache is being cleared. This may take a few moments.
     condition_filters:
+      transaction_date:
+        label: Transaction date
       transaction_additional_detail:
         label: Additional details (key=value)
       transaction_type:
@@ -202,6 +204,9 @@ en:
         transfer: Transfer
         equal_to: Equal to
       operators:
+        'on': "On"
+        on_or_after: On or after
+        on_or_before: On or before
         contains: Contains
         does_not_contain: Does not contain
         starts_with: Starts with

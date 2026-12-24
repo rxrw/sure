@@ -95,6 +95,12 @@ zh-TW:
       confirm_button: 重設快取
       success: 正在清除 AI 快取，可能需要一點時間。
     condition_filters:
+      transaction_date:
+        label: 交易日期
+      operators:
+        'on': 等於
+        on_or_after: 當日或之後
+        on_or_before: 當日或之前
       transaction_type:
         income: 收入
         expense: 支出

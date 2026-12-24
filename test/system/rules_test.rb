@@ -220,6 +220,27 @@ class RulesTest < ApplicationSystemTestCase
     assert rule.actions.first.value.present?
   end
 
+  test "creates a rule with a transaction date cutoff selected in the modal" do
+    visit new_rule_path(resource_type: "transaction")
+
+    within "dialog" do
+      click_on "Add condition"
+      within "[data-rules-target='conditionsList']" do
+        find("select[name$='[condition_type]']").select("Transaction date")
+        find("select[name$='[operator]']").select("On or before")
+        find("input[type='date'][name$='[value]']").set(Date.new(2027, 1, 3))
+      end
+      click_on "Add action"
+      click_on "Create Rule"
+    end
+
+    assert_text "Confirm changes"
+    condition = @user.family.rules.order(:created_at).last.conditions.sole
+    assert_equal "transaction_date", condition.condition_type
+    assert_equal "<=", condition.operator
+    assert_equal "2027-01-03", condition.value
+  end
+
   test "moves a group with its rules and the rules inside it with the keyboard" do
     family = @user.family
     family.rules.destroy_all
