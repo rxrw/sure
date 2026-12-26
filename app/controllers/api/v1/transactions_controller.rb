@@ -103,16 +103,29 @@ class Api::V1::TransactionsController < Api::V1::BaseController
     return render_validation_error("Unknown merchant id") if unknown_merchant_id?
 
     @entry = account.entries.new(entry_params_for_create)
+    adopted = false
+    saved = if Account::PaymentNoticeReconciliation.notice?(@entry)
+      # Finverse acquires this lock before looking for or creating a payment.
+      account.with_lock do
+        existing = existing_idempotent_entry(account)
+        return render_existing_idempotent_entry(existing) if existing
 
-    if @entry.save
-      @entry.lock_saved_attributes!
-      @entry.transaction.lock_attr!(:tag_ids) if @entry.transaction.tags.any?
-      @entry.mark_user_modified! if @user_modified
+        if account.linked_to?("FinverseAccount")
+          bank_entry = Account::PaymentNoticeReconciliation.new(account).claim_bank_entry(@entry)
+          @entry = bank_entry if (adopted = bank_entry.present?)
+        end
+        save_created_entry
+      end
+    else
+      save_created_entry
+    end
+
+    if saved
       @entry.sync_account_later
       @entry.apply_immediate_rules_later
 
       @transaction = @entry.transaction
-      render :show, status: :created
+      render :show, status: adopted ? :ok : :created
     else
       render json: {
         error: "validation_failed",
@@ -121,6 +134,8 @@ class Api::V1::TransactionsController < Api::V1::BaseController
       }, status: :unprocessable_entity
     end
 
+  rescue Account::PaymentNoticeReconciliation::AmbiguousMatch => e
+    render_validation_error(e.message)
   rescue ActiveRecord::RecordNotUnique
     if idempotency_key_requested? && account && (existing_entry = existing_idempotent_entry(account))
       render_existing_idempotent_entry(existing_entry)
@@ -234,6 +249,15 @@ class Api::V1::TransactionsController < Api::V1::BaseController
   end
 
   private
+    def save_created_entry
+      return false unless @entry.save
+
+      @entry.lock_saved_attributes!
+      @entry.transaction.lock_attr!(:tag_ids) if @entry.transaction.tags.any?
+      @entry.mark_user_modified! if @user_modified
+      true
+    end
+
 
     def set_transaction
       load_accessible_transaction(params[:id])

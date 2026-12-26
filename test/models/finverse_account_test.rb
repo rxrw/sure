@@ -44,6 +44,41 @@ class FinverseAccountTest < ActiveSupport::TestCase
     assert_equal first_snapshot + 1.minute, @bank_account.reload.last_imported_snapshot_at
   end
 
+  test "a later bank posting links to the payment notice and can be replayed" do
+    @account.entries.where(entryable_type: "Transaction").delete_all
+    @bank_account.link!(@account, start_date: @start)
+    category = categories(:food_and_drink)
+    payment = payment_notice("a", @start, category: category)
+    posted = transaction("debit", @start + 1, "-12.34").merge("merchant_name" => "Example Shop")
+    @provider.expects(:transactions).twice.returns([ posted, transaction("other", @start, "-9.99") ])
+
+    run_import
+    run_import(requested_start: @start)
+
+    assert_equal [ "other" ], @account.entries.where(source: "finverse").pluck(:external_id)
+    payment.reload
+    assert_equal @start, payment.date
+    assert_equal "Example Shop, Kowloon", payment.name
+    assert_equal category, payment.transaction.category
+    assert_equal({ "transaction_id" => "debit", "posted_date" => (@start + 1).iso8601,
+      "name" => "Example Shop - Bank memo" }, payment.transaction.extra.fetch("finverse"))
+  end
+
+  test "a single bank posting cannot choose between two identical payment notices" do
+    @account.entries.where(entryable_type: "Transaction").delete_all
+    @bank_account.link!(@account, start_date: @start)
+    first = payment_notice("a", @start)
+    second = payment_notice("b", @start + 1)
+    @provider.expects(:transactions).returns([
+      transaction("debit", @start + 2, "-12.34").merge("merchant_name" => "Example Shop")
+    ])
+
+    assert_raises(FinverseAccount::AccountDataError) { run_import }
+    assert_empty @account.entries.where(source: "finverse")
+    assert_nil first.reload.transaction.extra&.dig("finverse")
+    assert_nil second.reload.transaction.extra&.dig("finverse")
+  end
+
   test "an overlapping manual transaction rolls back the Finverse entries and balance together" do
     @account.entries.where(entryable_type: "Transaction").delete_all
     @bank_account.link!(@account, start_date: @start)
@@ -68,6 +103,12 @@ class FinverseAccountTest < ActiveSupport::TestCase
   end
 
   private
+    def payment_notice(reference, date, category: nil)
+      @account.entries.create!(entryable: Transaction.new(category: category), name: "Example Shop, Kowloon",
+        amount: 12.34, currency: @account.currency, date: date, source: "openclaw-finance",
+        external_id: "notice:payment:#{reference * 64}", notes: "支付通知汇总｜#{date} 12:00:00｜商户消费｜支付成功")
+    end
+
     def run_import(requested_start: nil, snapshot_at: Time.current.beginning_of_hour)
       @bank_account.import!(provider: @provider, token: "test-token", snapshot: @snapshot,
                             snapshot_at: snapshot_at, requested_start: requested_start)

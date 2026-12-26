@@ -98,6 +98,9 @@ class Assistant::Function::GetAccounts < Assistant::Function
           provider: account.provider_name,
           status: account.status
         }
+        if payload[:provider] == FinverseAccount::SOURCE
+          payload[:payment_notice_reconciliation] = true
+        end
 
         terms = account_terms(account, as_of_date)
         payload[:terms] = terms if terms.present?

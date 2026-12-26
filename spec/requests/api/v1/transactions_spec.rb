@@ -291,7 +291,7 @@ RSpec.describe 'API V1 Transactions', type: :request do
         run_test!
       end
 
-      response '200', 'transaction already exists for external idempotency key' do
+      response '200', 'transaction already exists for external idempotency key or reconciled payment notice' do
         schema '$ref' => '#/components/schemas/Transaction'
 
         let(:body) do
