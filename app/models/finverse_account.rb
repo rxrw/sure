@@ -123,7 +123,10 @@ class FinverseAccount < ProviderAccount
 
     def import_transactions!(target, entries)
       adapter = Account::ProviderImportAdapter.new(target)
+      notices = Account::PaymentNoticeReconciliation.new(target)
       entries.each do |entry|
+        next if notices.link_bank_transaction(entry, currency: currency)
+
         if target.entries.where(entryable_type: "Transaction", date: entry[:date], currency: currency, amount: entry[:amount])
                  .where("source IS DISTINCT FROM ?", SOURCE).exists?
           raise AccountDataError, "A Finverse transaction overlaps an existing ledger entry"
@@ -131,6 +134,8 @@ class FinverseAccount < ProviderAccount
 
         adapter.import_transaction(**entry, source: SOURCE, currency: currency, allow_heuristic_matching: false)
       end
+    rescue Account::PaymentNoticeReconciliation::AmbiguousMatch => e
+      raise AccountDataError, e.message
     end
 
     def transaction_attributes(record, start, snapshot_date)

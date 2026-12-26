@@ -11462,7 +11462,8 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Transaction"
         '200':
-          description: transaction already exists for external idempotency key
+          description: transaction already exists for external idempotency key or
+            reconciled payment notice
           content:
             application/json:
               schema:

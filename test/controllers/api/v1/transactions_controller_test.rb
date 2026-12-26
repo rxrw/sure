@@ -887,6 +887,35 @@ class Api::V1::TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal response_data["id"], entry.transaction.id
   end
 
+  test "a payment notice supplements the existing Finverse transaction once" do
+    account = accounts(:depository)
+    date = Date.current - 2
+    item = account.family.finverse_items.create!(login_identity_id: "notice-sync", name: "Bank", access_token: "test",
+      refresh_token: "test-refresh", token_expires_at: 1.hour.from_now)
+    provider = item.finverse_accounts.create!(account_id: "bank-account", name: "Bank", currency: account.currency)
+    account.account_providers.create!(provider: provider)
+    bank = account.entries.create!(entryable: Transaction.new(category: categories(:food_and_drink)), source: "finverse",
+      external_id: "bank-transaction", name: "Example Shop - Bank memo", date: date + 1, amount: 12.34, currency: account.currency)
+    notice = { transaction: { account_id: account.id, name: "Example Shop, Kowloon", date: date, amount: "12.34",
+      currency: account.currency, nature: "expense", source: "openclaw-finance", external_id: "notice:payment:#{'a' * 64}",
+      notes: "支付通知汇总｜#{date} 12:00:00｜商户消费｜支付成功" } }
+
+    assert_no_difference("account.entries.count") do
+      2.times do
+        post api_v1_transactions_url, params: notice, headers: api_headers(@api_key)
+        assert_response :ok
+        assert_equal bank.entryable_id, response.parsed_body["id"]
+      end
+    end
+
+    bank.reload
+    assert_equal date, bank.date
+    assert_equal "Example Shop, Kowloon", bank.name
+    assert_equal categories(:food_and_drink), bank.transaction.category
+    assert_equal "bank-transaction", bank.transaction.extra.dig("finverse", "transaction_id")
+    assert_equal "Example Shop - Bank memo", bank.transaction.extra.dig("finverse", "name")
+  end
+
   test "should create transaction protected from provider sync when user_modified is true" do
     transaction_params = {
       transaction: {
